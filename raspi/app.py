@@ -6,6 +6,7 @@ import base64
 import io
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Annotated
@@ -20,7 +21,6 @@ from epub_cover import build_cover_epub
 from epub_hold import latest_epub_meta, read_latest_epub, stash_latest_epub
 from image_hold import latest_image_meta, read_latest_image, stash_latest_image
 from options import options_from_payload, prepare_kwargs
-from title_slug import title_to_slug
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -37,8 +37,9 @@ KINDLE_HELP_HTML = """<!doctype html>
 <h1>Kindle Photo Prep</h1>
 <p>Latest files from your Pi (generate on the main page first):</p>
 <ul>
-<li>Use the links shown on the prep page after Generate (from your EPUB title).</li>
-<li>Legacy: <a href="/cover.epub">cover.epub</a>, <a href="/cover.jpg">cover.jpg</a></li>
+<li><a href="/image/current">image/current</a> (JPEG)</li>
+<li><a href="/epub/current">epub/current</a> (cover EPUB)</li>
+<li>Aliases: <a href="/cover.epub">cover.epub</a>, <a href="/cover.jpg">cover.jpg</a></li>
 </ul>
 <p><a href="/">Open photo prep</a></p>
 </body></html>"""
@@ -57,26 +58,38 @@ def require_auth(
 
 AuthDep = Annotated[None, Depends(require_auth)]
 
-RESERVED_SLUGS = frozenset({"api", "static", "epub", "image", "kindle", "health", "cover", "current"})
+HOSTED_IMAGE_PATH = "/image/current"
+HOSTED_EPUB_PATH = "/epub/current"
 
 
-def slot_slug(title: str, stem: str) -> str:
-    slug = title_to_slug(title, fallback=stem or "kindle-cover")
-    if slug in RESERVED_SLUGS:
-        slug = f"{slug}-cover"
-    return slug
+def safe_output_basename(name: str) -> str:
+    text = (name or "").strip()
+    text = Path(text).name
+    if "." in text:
+        text = text.rsplit(".", 1)[0]
+    text = re.sub(r"[^\w.\-]+", "_", text).strip("._-")
+    return (text[:80] or "photo")
 
 
-def meta_slug(meta: dict) -> str:
-    slug = meta.get("slug")
-    if slug:
-        return slug
-    return slot_slug(str(meta.get("title", "")), "kindle-cover")
+def resolve_output_naming(
+    file_stem: str,
+    *,
+    custom_name_enabled: bool,
+    custom_name: str,
+) -> tuple[str, str]:
+    """File basename (no extension) and EPUB document title."""
+    default_base = safe_output_basename(file_stem)
+    if custom_name_enabled and custom_name.strip():
+        base = safe_output_basename(custom_name.strip())
+        epub_title = custom_name.strip()
+    else:
+        base = default_base
+        epub_title = default_base.replace("_", " ").replace("-", " ") or "Kindle Cover"
+    return base, epub_title
 
 
-def public_path(meta: dict, *, kind: str) -> str:
-    ext = "epub" if kind == "epub" else "jpg"
-    return f"/{meta_slug(meta)}.{ext}"
+def form_custom_name_enabled(value: str) -> bool:
+    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 def parse_crop(payload: dict, image_size: tuple[int, int]) -> tuple[int, int, int, int] | None:
@@ -252,7 +265,8 @@ async def api_generate_jpeg(
     _: AuthDep,
     file: UploadFile = File(...),
     settings: str = Form("{}"),
-    title: str = Form("Kindle Cover"),
+    custom_name_enabled: str = Form("0"),
+    output_name: str = Form(""),
 ) -> JSONResponse:
     data = await read_upload(file)
     original = load_source_rgb(data)
@@ -260,14 +274,16 @@ async def api_generate_jpeg(
     processed = prepare_from_rgb(original, options, crop_box)
     body, media_type, suffix = image_to_bytes(processed, options)
     stem = Path(file.filename or "photo").stem
-    display_title = title or stem or "Kindle Cover"
-    slug = slot_slug(display_title, stem)
-    filename = f"{slug}.jpg"
-    stash_latest_image(body, filename=filename, media_type=media_type, slug=slug)
+    base, _ = resolve_output_naming(
+        stem,
+        custom_name_enabled=form_custom_name_enabled(custom_name_enabled),
+        custom_name=output_name,
+    )
+    filename = f"{base}{suffix}"
+    stash_latest_image(body, filename=filename, media_type=media_type)
     payload = preview_payload(original, processed)
     payload["hosted"] = {
-        "path": f"/{slug}.jpg",
-        "slug": slug,
+        "path": HOSTED_IMAGE_PATH,
         "filename": filename,
         "media_type": media_type,
     }
@@ -279,39 +295,39 @@ async def api_generate_epub(
     _: AuthDep,
     file: UploadFile = File(...),
     settings: str = Form("{}"),
-    title: str = Form("Kindle Cover"),
+    custom_name_enabled: str = Form("0"),
+    output_name: str = Form(""),
 ) -> JSONResponse:
     data = await read_upload(file)
     original = load_source_rgb(data)
     options, crop_box = parse_request_settings(settings, original.size)
     processed = prepare_from_rgb(original, options, crop_box)
     stem = Path(file.filename or "photo").stem
-    epub_title = title or stem
+    base, epub_title = resolve_output_naming(
+        stem,
+        custom_name_enabled=form_custom_name_enabled(custom_name_enabled),
+        custom_name=output_name,
+    )
     epub_bytes = build_cover_epub(
         processed,
         title=epub_title,
         output_format=options["output_format"],
         jpeg_quality=options["jpeg_quality"],
     )
-    slug = slot_slug(epub_title, stem)
-    epub_filename = f"{slug}.epub"
-    stash_latest_epub(
-        epub_bytes, filename=epub_filename, title=epub_title, slug=slug
-    )
+    epub_filename = f"{base}.epub"
+    stash_latest_epub(epub_bytes, filename=epub_filename, title=epub_title)
     body, media_type, suffix = image_to_bytes(processed, options)
-    image_filename = f"{slug}.jpg"
-    stash_latest_image(body, filename=image_filename, media_type=media_type, slug=slug)
+    image_filename = f"{base}{suffix}"
+    stash_latest_image(body, filename=image_filename, media_type=media_type)
     payload = preview_payload(original, processed)
     payload["ok"] = True
     payload["hosted"] = {
-        "path": f"/{slug}.epub",
-        "slug": slug,
+        "path": HOSTED_EPUB_PATH,
         "filename": epub_filename,
         "title": epub_title,
     }
     payload["hosted_image"] = {
-        "path": f"/{slug}.jpg",
-        "slug": slug,
+        "path": HOSTED_IMAGE_PATH,
         "filename": image_filename,
         "media_type": media_type,
     }
@@ -349,18 +365,15 @@ async def api_process_epub(
     options, crop_box = parse_request_settings(settings, original.size)
     processed = prepare_from_rgb(original, options, crop_box)
     stem = Path(file.filename or "photo").stem
-    epub_title = title or stem
+    base, epub_title = resolve_output_naming(stem, custom_name_enabled=False, custom_name="")
     epub_bytes = build_cover_epub(
         processed,
         title=epub_title,
         output_format=options["output_format"],
         jpeg_quality=options["jpeg_quality"],
     )
-    slug = slot_slug(epub_title, stem)
-    epub_filename = f"{slug}.epub"
-    stash_latest_epub(
-        epub_bytes, filename=epub_filename, title=epub_title, slug=slug
-    )
+    epub_filename = f"{base}.epub"
+    stash_latest_epub(epub_bytes, filename=epub_filename, title=epub_title)
     return Response(
         content=epub_bytes,
         media_type="application/epub+zip",
@@ -371,17 +384,14 @@ async def api_process_epub(
 def hosted_file_json(
     meta: dict | None,
     *,
-    kind: str,
+    path: str,
     default_filename: str,
 ) -> dict:
     if meta is None:
         return {"available": False}
-    slug = meta_slug(meta)
-    path = public_path(meta, kind=kind)
     out = {
         "available": True,
         "path": path,
-        "slug": slug,
         "filename": meta.get("filename", default_filename),
         "updated_at": meta.get("updated_at"),
     }
@@ -399,13 +409,13 @@ def api_outputs_current() -> JSONResponse:
         {
             "jpeg": hosted_file_json(
                 latest_image_meta(),
-                kind="jpeg",
-                default_filename="kindle.jpg",
+                path=HOSTED_IMAGE_PATH,
+                default_filename="photo.jpg",
             ),
             "epub": hosted_file_json(
                 latest_epub_meta(),
-                kind="epub",
-                default_filename="kindle-cover.epub",
+                path=HOSTED_EPUB_PATH,
+                default_filename="photo.epub",
             ),
         }
     )
@@ -417,8 +427,8 @@ def api_epub_current() -> JSONResponse:
     return JSONResponse(
         hosted_file_json(
             latest_epub_meta(),
-            kind="epub",
-            default_filename="kindle-cover.epub",
+            path=HOSTED_EPUB_PATH,
+            default_filename="photo.epub",
         )
     )
 
@@ -469,19 +479,15 @@ def api_health() -> JSONResponse:
         {
             "ok": True,
             "service": "kindle-photo-prep",
-            "epub_paths": "Use /{title-slug}.epub from /api/outputs/current",
-            "image_paths": "Use /{title-slug}.jpg from /api/outputs/current",
+            "epub_paths": [HOSTED_EPUB_PATH, "/cover.epub"],
+            "image_paths": [HOSTED_IMAGE_PATH, "/cover.jpg"],
         }
     )
 
 
-def _slug_serves_legacy(slug: str) -> bool:
-    return slug in {"cover", "current"}
-
-
 @app.get("/image/current")
 @app.get("/cover.jpg")
-def download_current_image_legacy(request: Request) -> Response:
+def download_current_image(request: Request) -> Response:
     packed = read_latest_image()
     if packed is None:
         _missing_slot_response(request, kind="JPEG")
@@ -490,40 +496,10 @@ def download_current_image_legacy(request: Request) -> Response:
 
 @app.get("/epub/current")
 @app.get("/cover.epub")
-def download_current_epub_legacy(request: Request) -> Response:
+def download_current_epub(request: Request) -> Response:
     packed = read_latest_epub()
     if packed is None:
         _missing_slot_response(request, kind="EPUB")
-    return build_epub_download_response(packed)
-
-
-@app.get("/{slug}.jpg")
-def download_image_by_slug(slug: str, request: Request) -> Response:
-    packed = read_latest_image()
-    if packed is None:
-        _missing_slot_response(request, kind="JPEG")
-    _, meta = packed
-    if not _slug_serves_legacy(slug) and meta_slug(meta) != slug:
-        current = meta_slug(meta)
-        raise HTTPException(
-            status_code=404,
-            detail=f"no JPEG at /{slug}.jpg; latest is /{current}.jpg (regenerate if needed)",
-        )
-    return build_image_download_response(packed)
-
-
-@app.get("/{slug}.epub")
-def download_epub_by_slug(slug: str, request: Request) -> Response:
-    packed = read_latest_epub()
-    if packed is None:
-        _missing_slot_response(request, kind="EPUB")
-    _, meta = packed
-    if not _slug_serves_legacy(slug) and meta_slug(meta) != slug:
-        current = meta_slug(meta)
-        raise HTTPException(
-            status_code=404,
-            detail=f"no EPUB at /{slug}.epub; latest is /{current}.epub (regenerate if needed)",
-        )
     return build_epub_download_response(packed)
 
 

@@ -48,7 +48,8 @@
           <input id="contrast" type="range" min="0.5" max="2.5" step="0.05"></label>
         <label>Sharpness <output id="sharpness_out"></output>
           <input id="sharpness" type="range" min="0.5" max="2.5" step="0.05"></label>
-        <label>EPUB title<input id="epub_title" type="text" placeholder="Kindle Cover"></label>
+        <label class="checkbox"><input type="checkbox" id="custom_name_enabled"> Use custom output name</label>
+        <label>Output / EPUB title<input id="epub_title" type="text" placeholder="Uses photo filename when unchecked"></label>
       </details>
       <div class="actions">
         <button id="generate_jpeg">Generate JPEG</button>
@@ -58,7 +59,7 @@
         <p class="hosted-outputs-label">LAN download links (PC or Kindle browser — click to download):</p>
         <p id="hosted_jpeg_row" class="hosted-row" hidden><span class="hosted-tag hosted-tag-jpeg">JPEG</span> <a id="hosted_jpeg_url" class="hosted-url" href="/image/current"></a></p>
         <p id="hosted_epub_row" class="hosted-row" hidden><span class="hosted-tag hosted-tag-epub">EPUB</span> <a id="hosted_epub_url" class="hosted-url" href="/epub/current"></a></p>
-        <p id="hosted_kindle_short" class="hosted-outputs-note" hidden>Kindle browser: use the URLs below (from your EPUB title). Hostname <strong>kindle-photo.home</strong> or <code>&lt;pi-ip&gt;:8765</code> — not bare Pi IP on port 80.</p>
+        <p id="hosted_kindle_short" class="hosted-outputs-note" hidden>Kindle browser: fixed URLs below — hostname <strong>kindle-photo.home</strong> or <code>&lt;pi-ip&gt;:8765</code> (not bare Pi IP on port 80). Download filenames match your photo unless custom name is enabled.</p>
         <p class="hosted-outputs-note">Each generate replaces that slot only. Works on your home LAN.</p>
       </div>
       <p class="hint">Cover EPUB: transfer to Kindle, enable Display Cover (ad-free), open this book, then sleep. JPEG is for archiving or jailbroken KOReader paths.</p>
@@ -94,6 +95,6 @@
     </section>
   </div>
 </main>
-<script src="/static/app.js?v=11"></script>
+<script src="/static/app.js?v=12"></script>
 </body>
 </html>

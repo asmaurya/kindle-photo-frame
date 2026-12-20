@@ -261,10 +261,8 @@ function resetCropRect(showStatus = true) {
 function cancelCropMode() {
   $("crop_enabled").checked = false;
   cropPixels = null;
-  setCropPhase("off");
-  $("crop_box").hidden = true;
-  $("crop_shade").hidden = true;
-  status("Crop cancelled.");
+  updateCropChrome();
+  status("Crop cancelled — all controls are back to normal.");
 }
 
 async function confirmCrop() {

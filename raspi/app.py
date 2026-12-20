@@ -17,6 +17,7 @@ from PIL import Image, ImageOps, ImageStat
 
 import preprocess_images
 from epub_cover import build_cover_epub
+from epub_hold import latest_epub_meta, read_latest_epub, stash_latest_epub
 from options import options_from_payload, prepare_kwargs
 
 APP_DIR = Path(__file__).resolve().parent
@@ -238,16 +239,54 @@ async def api_process_epub(
     options, crop_box = parse_request_settings(settings, original.size)
     processed = prepare_from_rgb(original, options, crop_box)
     stem = Path(file.filename or "photo").stem
+    epub_title = title or stem
     epub_bytes = build_cover_epub(
         processed,
-        title=title or stem,
+        title=epub_title,
         output_format=options["output_format"],
         jpeg_quality=options["jpeg_quality"],
     )
+    epub_filename = f"{stem}-kindle-cover.epub"
+    stash_latest_epub(epub_bytes, filename=epub_filename, title=epub_title)
     return Response(
         content=epub_bytes,
         media_type="application/epub+zip",
-        headers={"Content-Disposition": f'attachment; filename="{stem}-kindle-cover.epub"'},
+        headers={"Content-Disposition": f'attachment; filename="{epub_filename}"'},
+    )
+
+
+@app.get("/api/epub/current")
+def api_epub_current() -> JSONResponse:
+    """Whether a latest EPUB is hosted for Kindle browser download (no auth)."""
+    meta = latest_epub_meta()
+    if meta is None:
+        return JSONResponse({"available": False})
+    return JSONResponse(
+        {
+            "available": True,
+            "path": "/epub/current",
+            "filename": meta.get("filename", "kindle-cover.epub"),
+            "title": meta.get("title", "Kindle Cover"),
+            "updated_at": meta.get("updated_at"),
+        }
+    )
+
+
+@app.get("/epub/current")
+def download_current_epub() -> Response:
+    """Download the most recently generated cover EPUB (public on LAN for Kindle)."""
+    packed = read_latest_epub()
+    if packed is None:
+        raise HTTPException(status_code=404, detail="no cover EPUB hosted yet")
+    epub_bytes, meta = packed
+    filename = meta.get("filename", "kindle-cover.epub")
+    return Response(
+        content=epub_bytes,
+        media_type="application/epub+zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 

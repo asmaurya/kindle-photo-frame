@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kindle Photo Prep (Pi)</title>
-  <link rel="stylesheet" href="/static/style.css?v=7">
+  <link rel="stylesheet" href="/static/style.css?v=8">
 </head>
 <body>
 <main>
@@ -55,6 +55,11 @@
         <button class="secondary" id="download_image">Download JPEG</button>
         <button class="secondary" id="download_epub">Download cover EPUB</button>
       </div>
+      <div id="epub_kindle_host" class="epub-kindle-host" hidden>
+        <p class="epub-kindle-label">Kindle browser — open or download latest cover EPUB:</p>
+        <a id="epub_kindle_url" class="epub-kindle-url" href="/epub/current"></a>
+        <p class="epub-kindle-note">Replaced each time you use Download cover EPUB. Works on your LAN only.</p>
+      </div>
       <p class="hint">Cover EPUB: transfer to Kindle, enable Display Cover (ad-free), open this book, then sleep. JPEG is for archiving or jailbroken KOReader paths.</p>
       <div id="status" class="status" role="status"></div>
     </aside>
@@ -88,6 +93,6 @@
     </section>
   </div>
 </main>
-<script src="/static/app.js?v=7"></script>
+<script src="/static/app.js?v=8"></script>
 </body>
 </html>

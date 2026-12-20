@@ -41,6 +41,27 @@ def require_auth(
 AuthDep = Annotated[None, Depends(require_auth)]
 
 
+def parse_crop(payload: dict, image_size: tuple[int, int]) -> tuple[int, int, int, int] | None:
+    if not payload.get("crop_enabled"):
+        return None
+    crop = payload.get("crop")
+    if not isinstance(crop, dict):
+        raise HTTPException(status_code=400, detail="crop must be an object when crop is enabled")
+    try:
+        x = int(crop["x"])
+        y = int(crop["y"])
+        w = int(crop["w"])
+        h = int(crop["h"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="crop requires integer x, y, w, h") from exc
+    img_w, img_h = image_size
+    if w < 8 or h < 8:
+        raise HTTPException(status_code=400, detail="crop area is too small")
+    if x < 0 or y < 0 or x + w > img_w or y + h > img_h:
+        raise HTTPException(status_code=400, detail="crop extends outside the image")
+    return x, y, w, h
+
+
 def parse_settings(settings_json: str) -> dict:
     try:
         payload = json.loads(settings_json or "{}")
@@ -52,6 +73,26 @@ def parse_settings(settings_json: str) -> dict:
         return options_from_payload(payload)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def parse_request_settings(settings_json: str, image_size: tuple[int, int]) -> tuple[dict, tuple[int, int, int, int] | None]:
+    try:
+        payload = json.loads(settings_json or "{}")
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail="invalid settings JSON") from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="settings must be a JSON object")
+    try:
+        options = options_from_payload(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    crop_box = parse_crop(payload, image_size)
+    if crop_box is not None:
+        options = {**options, "fit": "stretch"}
+    if crop_box is not None and payload.get("crop_landscape"):
+        out_w, out_h = options["size"]
+        options = {**options, "size": (out_h, out_w)}
+    return options, crop_box
 
 
 async def read_upload(upload: UploadFile) -> bytes:
@@ -74,15 +115,28 @@ def load_source_rgb(data: bytes) -> Image.Image:
         return original.convert("RGB")
 
 
-def prepare_from_bytes(data: bytes, options: dict) -> Image.Image:
-    suffix = ".jpg"
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=True) as tmp:
-        tmp.write(data)
-        tmp.flush()
+def prepare_from_rgb(
+    image: Image.Image,
+    options: dict,
+    crop_box: tuple[int, int, int, int] | None = None,
+) -> Image.Image:
+    if crop_box is not None:
+        x, y, w, h = crop_box
+        image = image.crop((x, y, x + w, y + h))
+    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=True) as tmp:
+        image.convert("RGB").save(tmp.name, format="JPEG", quality=95)
         return preprocess_images.prepare_image(
             Path(tmp.name),
             **prepare_kwargs(options),
         )
+
+
+def prepare_from_bytes(
+    data: bytes,
+    options: dict,
+    crop_box: tuple[int, int, int, int] | None = None,
+) -> Image.Image:
+    return prepare_from_rgb(load_source_rgb(data), options, crop_box)
 
 
 def encode_preview(image: Image.Image) -> str:
@@ -131,9 +185,9 @@ async def api_preview(
     settings: str = Form("{}"),
 ) -> JSONResponse:
     data = await read_upload(file)
-    options = parse_settings(settings)
     original = load_source_rgb(data)
-    processed = prepare_from_bytes(data, options)
+    options, crop_box = parse_request_settings(settings, original.size)
+    processed = prepare_from_rgb(original, options, crop_box)
     stats = ImageStat.Stat(processed)
     histogram = processed.histogram()
     pixel_count = processed.width * processed.height
@@ -160,8 +214,9 @@ async def api_process(
     settings: str = Form("{}"),
 ) -> Response:
     data = await read_upload(file)
-    options = parse_settings(settings)
-    processed = prepare_from_bytes(data, options)
+    original = load_source_rgb(data)
+    options, crop_box = parse_request_settings(settings, original.size)
+    processed = prepare_from_rgb(original, options, crop_box)
     body, media_type, suffix = image_to_bytes(processed, options)
     stem = Path(file.filename or "photo").stem
     return Response(
@@ -179,8 +234,9 @@ async def api_process_epub(
     title: str = Form("Kindle Cover"),
 ) -> Response:
     data = await read_upload(file)
-    options = parse_settings(settings)
-    processed = prepare_from_bytes(data, options)
+    original = load_source_rgb(data)
+    options, crop_box = parse_request_settings(settings, original.size)
+    processed = prepare_from_rgb(original, options, crop_box)
     stem = Path(file.filename or "photo").stem
     epub_bytes = build_cover_epub(
         processed,

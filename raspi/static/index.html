@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kindle Photo Prep (Pi)</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 <body>
 <main>
@@ -19,10 +19,12 @@
     <aside class="panel">
       <label class="file">Photo<input id="file" type="file" accept="image/*"></label>
       <label>Target Kindle<select id="device"></select></label>
-      <div id="custom_size" class="row" hidden>
-        <label>Width<input id="custom_width" type="number" min="1" max="10000" value="1072"></label>
-        <label>Height<input id="custom_height" type="number" min="1" max="10000" value="1448"></label>
+      <div id="custom_size" class="row">
+        <label>Output width<input id="custom_width" type="number" min="1" max="10000" value="758"></label>
+        <label>Output height<input id="custom_height" type="number" min="1" max="10000" value="1024"></label>
       </div>
+      <label class="checkbox"><input type="checkbox" id="crop_enabled"> Manual crop on source photo</label>
+      <p class="crop-sidebar-hint" id="crop_sidebar_hint" hidden>Yellow frame on source — click Preview to render that area on the right.</p>
       <div class="row">
         <label>Preset<select id="preset">
           <option value="gentle">Gentle</option>
@@ -58,7 +60,24 @@
     </aside>
     <section class="panel viewer">
       <div class="viewer-grid">
-        <figure><figcaption>Source</figcaption><img id="source_preview" alt=""></figure>
+        <figure class="source-figure">
+          <figcaption>Source <span id="crop_hint" class="crop-hint" hidden>— drag yellow frame</span></figcaption>
+          <div id="crop_stage" class="crop-stage">
+            <img id="source_preview" alt="">
+            <div id="crop_box" class="crop-box" hidden>
+              <div class="crop-drag-surface" data-crop-mode="move" title="Drag to move"></div>
+              <div class="crop-corner crop-corner-nw" data-crop-mode="resize-nw" title="Resize"></div>
+              <div class="crop-corner crop-corner-ne" data-crop-mode="resize-ne" title="Resize"></div>
+              <div class="crop-corner crop-corner-se" data-crop-mode="resize-se" title="Resize"></div>
+              <div class="crop-corner crop-corner-sw" data-crop-mode="resize-sw" title="Resize"></div>
+            </div>
+            <div id="crop_tools" class="crop-tools" hidden>
+              <button type="button" class="crop-tool crop-orient crop-tool-portrait active" id="crop_orient_portrait" data-landscape="0" title="Portrait" aria-label="Portrait crop"><span class="crop-glyph crop-glyph-portrait" aria-hidden="true"></span></button>
+              <button type="button" class="crop-tool crop-orient crop-tool-landscape" id="crop_orient_landscape" data-landscape="1" title="Landscape" aria-label="Landscape crop"><span class="crop-glyph crop-glyph-landscape" aria-hidden="true"></span></button>
+              <button type="button" class="crop-tool crop-tool-reset" id="crop_reset" title="Reset frame" aria-label="Reset crop frame">↺</button>
+            </div>
+          </div>
+        </figure>
         <figure><figcaption>Kindle output</figcaption><img id="processed_preview" alt=""></figure>
         <div id="preview_busy" class="preview-overlay" hidden aria-hidden="true">
           <div class="spinner" role="presentation"></div>
@@ -69,6 +88,6 @@
     </section>
   </div>
 </main>
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=7"></script>
 </body>
 </html>

@@ -3,6 +3,17 @@ const sliderIds = ["autocontrast_cutoff", "gamma", "contrast", "sharpness"];
 const settingIds = ["device", "custom_width", "custom_height", ...sliderIds, "preset", "fit"];
 let presets = {};
 let authRequired = false;
+let previewBusyCount = 0;
+
+function setPreviewBusy(busy) {
+  const overlay = $("preview_busy");
+  if (!overlay) return;
+  previewBusyCount = busy ? previewBusyCount + 1 : Math.max(0, previewBusyCount - 1);
+  const on = previewBusyCount > 0;
+  overlay.hidden = !on;
+  overlay.setAttribute("aria-hidden", String(!on));
+  $("preview").disabled = on;
+}
 
 function status(msg, err = false) {
   $("status").textContent = msg;
@@ -51,16 +62,24 @@ async function apiPreview() {
   const file = $("file").files[0];
   if (!file) return status("Choose a photo first.", true);
   status("Rendering preview…");
-  const form = new FormData();
-  form.append("file", file);
-  form.append("settings", JSON.stringify(values()));
-  const res = await fetch("/api/preview", { method: "POST", body: form, headers: headers() });
-  const body = await res.json();
-  if (!res.ok) return status(body.detail || "Preview failed", true);
-  $("source_preview").src = body.source_image;
-  $("processed_preview").src = body.image;
-  $("stats").textContent = `Mean ${body.mean} · σ ${body.standard_deviation} · ${body.width}×${body.height}`;
-  status("Preview ready.");
+  setPreviewBusy(true);
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("settings", JSON.stringify(values()));
+    const res = await fetch("/api/preview", { method: "POST", body: form, headers: headers() });
+    const body = await res.json();
+    if (!res.ok) {
+      status(body.detail || "Preview failed", true);
+      return;
+    }
+    $("source_preview").src = body.source_image;
+    $("processed_preview").src = body.image;
+    $("stats").textContent = `Mean ${body.mean} · σ ${body.standard_deviation} · ${body.width}×${body.height}`;
+    status("Preview ready.");
+  } finally {
+    setPreviewBusy(false);
+  }
 }
 
 async function apiDownload(path) {

@@ -57,8 +57,14 @@
       <div id="status" class="status" role="status"></div>
     </aside>
     <section class="panel viewer">
-      <figure><figcaption>Source</figcaption><img id="source_preview" alt=""></figure>
-      <figure><figcaption>Kindle output</figcaption><img id="processed_preview" alt=""></figure>
+      <div class="viewer-grid">
+        <figure><figcaption>Source</figcaption><img id="source_preview" alt=""></figure>
+        <figure><figcaption>Kindle output</figcaption><img id="processed_preview" alt=""></figure>
+        <div id="preview_busy" class="preview-overlay" hidden aria-hidden="true">
+          <div class="spinner" role="presentation"></div>
+          <span class="preview-overlay-text">Rendering preview…</span>
+        </div>
+      </div>
       <div class="stats" id="stats"></div>
     </section>
   </div>

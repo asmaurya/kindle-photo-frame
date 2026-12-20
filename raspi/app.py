@@ -18,6 +18,7 @@ from PIL import Image, ImageOps, ImageStat
 import preprocess_images
 from epub_cover import build_cover_epub
 from epub_hold import latest_epub_meta, read_latest_epub, stash_latest_epub
+from image_hold import latest_image_meta, read_latest_image, stash_latest_image
 from options import options_from_payload, prepare_kwargs
 
 APP_DIR = Path(__file__).resolve().parent
@@ -179,6 +180,24 @@ def api_defaults() -> JSONResponse:
     )
 
 
+def preview_payload(original: Image.Image, processed: Image.Image) -> dict:
+    stats = ImageStat.Stat(processed)
+    histogram = processed.histogram()
+    pixel_count = processed.width * processed.height
+    clipped_black = sum(histogram[:4]) * 100.0 / pixel_count
+    clipped_white = sum(histogram[252:]) * 100.0 / pixel_count
+    return {
+        "source_image": encode_preview(original),
+        "image": encode_preview(processed),
+        "mean": round(stats.mean[0], 1),
+        "standard_deviation": round(stats.stddev[0], 1),
+        "black_clip": round(clipped_black, 2),
+        "white_clip": round(clipped_white, 2),
+        "width": processed.width,
+        "height": processed.height,
+    }
+
+
 @app.post("/api/preview")
 async def api_preview(
     _: AuthDep,
@@ -189,21 +208,61 @@ async def api_preview(
     original = load_source_rgb(data)
     options, crop_box = parse_request_settings(settings, original.size)
     processed = prepare_from_rgb(original, options, crop_box)
-    stats = ImageStat.Stat(processed)
-    histogram = processed.histogram()
-    pixel_count = processed.width * processed.height
-    clipped_black = sum(histogram[:4]) * 100.0 / pixel_count
-    clipped_white = sum(histogram[252:]) * 100.0 / pixel_count
+    return JSONResponse(preview_payload(original, processed))
+
+
+@app.post("/api/generate/jpeg")
+async def api_generate_jpeg(
+    _: AuthDep,
+    file: UploadFile = File(...),
+    settings: str = Form("{}"),
+) -> JSONResponse:
+    data = await read_upload(file)
+    original = load_source_rgb(data)
+    options, crop_box = parse_request_settings(settings, original.size)
+    processed = prepare_from_rgb(original, options, crop_box)
+    body, media_type, suffix = image_to_bytes(processed, options)
+    stem = Path(file.filename or "photo").stem
+    filename = f"{stem}-kindle{suffix}"
+    stash_latest_image(body, filename=filename, media_type=media_type)
+    payload = preview_payload(original, processed)
+    payload["hosted"] = {
+        "path": "/image/current",
+        "filename": filename,
+        "media_type": media_type,
+    }
+    return JSONResponse(payload)
+
+
+@app.post("/api/generate/epub")
+async def api_generate_epub(
+    _: AuthDep,
+    file: UploadFile = File(...),
+    settings: str = Form("{}"),
+    title: str = Form("Kindle Cover"),
+) -> JSONResponse:
+    data = await read_upload(file)
+    original = load_source_rgb(data)
+    options, crop_box = parse_request_settings(settings, original.size)
+    processed = prepare_from_rgb(original, options, crop_box)
+    stem = Path(file.filename or "photo").stem
+    epub_title = title or stem
+    epub_bytes = build_cover_epub(
+        processed,
+        title=epub_title,
+        output_format=options["output_format"],
+        jpeg_quality=options["jpeg_quality"],
+    )
+    epub_filename = f"{stem}-kindle-cover.epub"
+    stash_latest_epub(epub_bytes, filename=epub_filename, title=epub_title)
     return JSONResponse(
         {
-            "source_image": encode_preview(original),
-            "image": encode_preview(processed),
-            "mean": round(stats.mean[0], 1),
-            "standard_deviation": round(stats.stddev[0], 1),
-            "black_clip": round(clipped_black, 2),
-            "white_clip": round(clipped_white, 2),
-            "width": processed.width,
-            "height": processed.height,
+            "ok": True,
+            "hosted": {
+                "path": "/epub/current",
+                "filename": epub_filename,
+                "title": epub_title,
+            },
         }
     )
 
@@ -255,20 +314,76 @@ async def api_process_epub(
     )
 
 
-@app.get("/api/epub/current")
-def api_epub_current() -> JSONResponse:
-    """Whether a latest EPUB is hosted for Kindle browser download (no auth)."""
-    meta = latest_epub_meta()
+def hosted_file_json(
+    meta: dict | None,
+    *,
+    path: str,
+    default_filename: str,
+    extra: dict | None = None,
+) -> dict:
     if meta is None:
-        return JSONResponse({"available": False})
+        return {"available": False}
+    out = {
+        "available": True,
+        "path": path,
+        "filename": meta.get("filename", default_filename),
+        "updated_at": meta.get("updated_at"),
+    }
+    if extra:
+        out.update(extra)
+    if meta.get("media_type"):
+        out["media_type"] = meta["media_type"]
+    if meta.get("title"):
+        out["title"] = meta["title"]
+    return out
+
+
+@app.get("/api/outputs/current")
+def api_outputs_current() -> JSONResponse:
+    """Latest hosted JPEG and EPUB for LAN download links (no auth)."""
     return JSONResponse(
         {
-            "available": True,
-            "path": "/epub/current",
-            "filename": meta.get("filename", "kindle-cover.epub"),
-            "title": meta.get("title", "Kindle Cover"),
-            "updated_at": meta.get("updated_at"),
+            "jpeg": hosted_file_json(
+                latest_image_meta(),
+                path="/image/current",
+                default_filename="kindle.jpg",
+            ),
+            "epub": hosted_file_json(
+                latest_epub_meta(),
+                path="/epub/current",
+                default_filename="kindle-cover.epub",
+            ),
         }
+    )
+
+
+@app.get("/api/epub/current")
+def api_epub_current() -> JSONResponse:
+    """Legacy: EPUB slot info only."""
+    return JSONResponse(
+        hosted_file_json(
+            latest_epub_meta(),
+            path="/epub/current",
+            default_filename="kindle-cover.epub",
+        )
+    )
+
+
+@app.get("/image/current")
+def download_current_image() -> Response:
+    packed = read_latest_image()
+    if packed is None:
+        raise HTTPException(status_code=404, detail="no hosted image yet")
+    body, meta = packed
+    filename = meta.get("filename", "kindle.jpg")
+    media_type = meta.get("media_type", "image/jpeg")
+    return Response(
+        content=body,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 

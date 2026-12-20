@@ -17,7 +17,8 @@ function setPreviewBusy(busy) {
   const on = previewBusyCount > 0;
   overlay.hidden = !on;
   overlay.setAttribute("aria-hidden", String(!on));
-  $("preview").disabled = on;
+  $("generate_jpeg") && ($("generate_jpeg").disabled = on);
+  $("generate_epub") && ($("generate_epub").disabled = on);
 }
 
 function status(msg, err = false) {
@@ -459,93 +460,91 @@ $("custom_height")?.addEventListener("change", () => {
   updateDeviceUI();
 });
 
-async function apiPreview() {
+function applyPreviewResponse(body) {
+  if (!localObjectUrl) $("source_preview").src = body.source_image;
+  $("processed_preview").src = body.image;
+  $("stats").textContent = `Mean ${body.mean} · σ ${body.standard_deviation} · ${body.width}×${body.height}`;
+  layoutCropBox();
+}
+
+async function refreshHostedLinks() {
+  const panel = $("hosted_outputs");
+  if (!panel) return;
+  try {
+    const res = await fetch("/api/outputs/current", { cache: "no-store" });
+    const d = await res.json();
+    let any = false;
+    for (const [key, pathAttr, rowId, linkId] of [
+      ["jpeg", "/image/current", "hosted_jpeg_row", "hosted_jpeg_url"],
+      ["epub", "/epub/current", "hosted_epub_row", "hosted_epub_url"],
+    ]) {
+      const slot = d[key];
+      const row = $(rowId);
+      const link = $(linkId);
+      if (!row || !link || !slot?.available) {
+        if (row) row.hidden = true;
+        continue;
+      }
+      const url = `${window.location.origin}${slot.path}`;
+      link.href = slot.path;
+      link.textContent = url;
+      row.hidden = false;
+      any = true;
+    }
+    panel.hidden = !any;
+  } catch (_) {
+    panel.hidden = true;
+  }
+}
+
+async function apiGenerateJpeg() {
   const file = $("file").files[0];
   if (!file) return status("Choose a photo first.", true);
-  status("Rendering preview…");
+  status("Generating JPEG…");
   setPreviewBusy(true);
   try {
     const form = new FormData();
     form.append("file", file);
     form.append("settings", JSON.stringify(values()));
-    const res = await fetch("/api/preview", { method: "POST", body: form, headers: headers() });
+    const res = await fetch("/api/generate/jpeg", { method: "POST", body: form, headers: headers() });
     const body = await res.json();
     if (!res.ok) {
-      status(body.detail || "Preview failed", true);
+      status(body.detail || "Generate failed", true);
       return;
     }
-    if (!localObjectUrl) $("source_preview").src = body.source_image;
-    $("processed_preview").src = body.image;
-    $("stats").textContent = `Mean ${body.mean} · σ ${body.standard_deviation} · ${body.width}×${body.height}`;
-    layoutCropBox();
-    const land = cropModeOn() && cropLandscape;
-    status(
-      cropModeOn()
-        ? land
-          ? "Preview ready — landscape output (swapped width × height for your frame)."
-          : "Preview ready — Kindle output uses the yellow crop frame."
-        : "Preview ready."
-    );
+    applyPreviewResponse(body);
+    await refreshHostedLinks();
+    status("JPEG ready — use the link below or open on Kindle browser.");
   } finally {
     setPreviewBusy(false);
   }
 }
 
-async function refreshKindleEpubLink() {
-  const box = $("epub_kindle_host");
-  const link = $("epub_kindle_url");
-  if (!box || !link) return;
-  try {
-    const res = await fetch("/api/epub/current", { cache: "no-store" });
-    const d = await res.json();
-    if (!d.available) {
-      box.hidden = true;
-      return;
-    }
-    const url = `${window.location.origin}${d.path}`;
-    link.href = d.path;
-    link.textContent = url;
-    box.hidden = false;
-  } catch (_) {
-    box.hidden = true;
-  }
-}
-
-async function apiDownload(path) {
+async function apiGenerateEpub() {
   const file = $("file").files[0];
   if (!file) return status("Choose a photo first.", true);
-  status("Processing…");
-  const form = new FormData();
-  form.append("file", file);
-  form.append("settings", JSON.stringify(values()));
-  if (path.includes("epub")) {
+  status("Generating cover EPUB…");
+  setPreviewBusy(true);
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("settings", JSON.stringify(values()));
     form.append("title", $("epub_title").value || file.name.replace(/\.\w+$/, "") || "Kindle Cover");
+    const res = await fetch("/api/generate/epub", { method: "POST", body: form, headers: headers() });
+    const body = await res.json();
+    if (!res.ok) {
+      status(body.detail || "Generate failed", true);
+      return;
+    }
+    await refreshHostedLinks();
+    status("EPUB ready — use the link below or open on Kindle browser.");
+  } finally {
+    setPreviewBusy(false);
   }
-  const res = await fetch(path, { method: "POST", body: form, headers: headers() });
-  if (!res.ok) {
-    let detail = "Request failed";
-    try {
-      detail = (await res.json()).detail || detail;
-    } catch (_) {}
-    return status(detail, true);
-  }
-  const blob = await res.blob();
-  const disp = res.headers.get("Content-Disposition") || "";
-  const match = /filename="([^"]+)"/.exec(disp);
-  const name = match ? match[1] : "kindle-export";
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-  status("Download started.");
-  if (path.includes("epub")) await refreshKindleEpubLink();
 }
 
-$("preview").onclick = apiPreview;
-$("download_image").onclick = () => apiDownload("/api/process");
-$("download_epub").onclick = () => apiDownload("/api/process/epub");
+$("generate_jpeg").onclick = apiGenerateJpeg;
+$("generate_epub").onclick = apiGenerateEpub;
 $("preset").onchange = (e) => applyPreset(e.target.value);
 for (const id of sliderIds) $(id).addEventListener("input", updateOutputs);
 
@@ -599,7 +598,7 @@ async function loadDefaults() {
   sel.onchange = syncTemplateDimensions;
   syncTemplateDimensions();
   status(authRequired ? "Enter your API token before Preview or Download." : "Ready.");
-  await refreshKindleEpubLink();
+  await refreshHostedLinks();
 }
 
 $("reload_defaults")?.addEventListener("click", () => loadDefaults());

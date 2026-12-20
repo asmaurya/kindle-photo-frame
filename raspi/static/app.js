@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const sliderIds = ["autocontrast_cutoff", "gamma", "contrast", "sharpness"];
 const settingIds = ["device", "custom_width", "custom_height", ...sliderIds, "preset", "fit"];
 let presets = {};
+let sliderDefaults = {};
 let authRequired = false;
 
 function status(msg, err = false) {
@@ -45,6 +46,34 @@ function applyPreset(name) {
     if ($(k)) $(k).value = v;
   }
   updateOutputs();
+}
+
+function syncSliderDefaultsFromPreset(name = "medium") {
+  sliderDefaults = {};
+  const recipe = presets[name];
+  if (!recipe) return;
+  for (const id of sliderIds) {
+    if (recipe[id] != null) sliderDefaults[id] = String(recipe[id]);
+  }
+}
+
+function resetSlider(id) {
+  const def = sliderDefaults[id];
+  const input = $(id);
+  if (def === undefined || !input) return;
+  input.value = def;
+  $("preset").value = "custom";
+  updateOutputs();
+  const label = document.querySelector(`.slider-name[data-for="${id}"]`);
+  const name = label ? label.textContent : id;
+  status(`Reset ${name} to Medium default (${def}).`);
+}
+
+for (const el of document.querySelectorAll(".slider-name")) {
+  el.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+    resetSlider(el.dataset.for);
+  });
 }
 
 async function apiPreview() {
@@ -98,7 +127,12 @@ $("preview").onclick = apiPreview;
 $("download_image").onclick = () => apiDownload("/api/process");
 $("download_epub").onclick = () => apiDownload("/api/process/epub");
 $("preset").onchange = (e) => applyPreset(e.target.value);
-for (const id of sliderIds) $(id).addEventListener("input", updateOutputs);
+for (const id of sliderIds) {
+  $(id).addEventListener("input", () => {
+    $("preset").value = "custom";
+    updateOutputs();
+  });
+}
 $("device").addEventListener("change", updateDeviceUI);
 
 async function loadDefaults() {
@@ -119,6 +153,7 @@ async function loadDefaults() {
     return status(hint, true);
   }
   presets = d.presets || {};
+  syncSliderDefaultsFromPreset("medium");
   window.deviceProfiles = d.device_profiles || {};
   authRequired = Boolean(d.auth_required);
   $("token_box").hidden = !authRequired;

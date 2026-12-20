@@ -19,4 +19,6 @@ img { width:100%; max-height:70vh; object-fit:contain; background:#0d0d0c; borde
 .status.error { color:#ff9288; }
 .hint { font-size:12px; color:var(--muted); margin-top:10px; }
 .token input { max-width:220px; }
+.slider-name { cursor:pointer; text-decoration:underline dotted var(--muted); text-underline-offset:3px; }
+.slider-name:hover { color:var(--ink); }
 @media (max-width:900px) { .layout, .viewer { grid-template-columns:1fr; } }

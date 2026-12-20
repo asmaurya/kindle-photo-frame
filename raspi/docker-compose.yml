@@ -1,0 +1,11 @@
+services:
+  kindle-prep:
+    build:
+      context: ..
+      dockerfile: raspi/Dockerfile
+    ports:
+      - "8765:8765"
+    environment:
+      KINDLE_PREP_TOKEN: ${KINDLE_PREP_TOKEN:-}
+      KINDLE_PREP_MAX_UPLOAD_MB: ${KINDLE_PREP_MAX_UPLOAD_MB:-32}
+    restart: unless-stopped

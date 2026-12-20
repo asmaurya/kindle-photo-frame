@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kindle Photo Prep (Pi)</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Kindle Photo Prep</h1>
+      <p id="resolution_summary">Upload a photo, tune for your Kindle, download JPEG or cover EPUB.</p>
+    </div>
+    <label id="token_box" class="token" hidden>API token<input id="auth_token" type="password" autocomplete="off"></label>
+  </header>
+  <div class="layout">
+    <aside class="panel">
+      <label class="file">Photo<input id="file" type="file" accept="image/*"></label>
+      <label>Target Kindle<select id="device"></select></label>
+      <div id="custom_size" class="row" hidden>
+        <label>Width<input id="custom_width" type="number" min="1" max="10000" value="1072"></label>
+        <label>Height<input id="custom_height" type="number" min="1" max="10000" value="1448"></label>
+      </div>
+      <div class="row">
+        <label>Preset<select id="preset">
+          <option value="gentle">Gentle</option>
+          <option value="medium" selected>Medium</option>
+          <option value="strong">Strong</option>
+          <option value="custom">Custom</option>
+        </select></label>
+        <label>Fit<select id="fit">
+          <option value="cover">Cover</option>
+          <option value="contain">Contain</option>
+          <option value="stretch">Stretch</option>
+        </select></label>
+      </div>
+      <details>
+        <summary>Advanced</summary>
+        <label>Clipping <output id="autocontrast_cutoff_out"></output>
+          <input id="autocontrast_cutoff" type="range" min="0" max="10" step="0.1"></label>
+        <label>Gamma <output id="gamma_out"></output>
+          <input id="gamma" type="range" min="0.4" max="2.5" step="0.05"></label>
+        <label>Contrast <output id="contrast_out"></output>
+          <input id="contrast" type="range" min="0.5" max="2.5" step="0.05"></label>
+        <label>Sharpness <output id="sharpness_out"></output>
+          <input id="sharpness" type="range" min="0.5" max="2.5" step="0.05"></label>
+        <label>EPUB title<input id="epub_title" type="text" placeholder="Kindle Cover"></label>
+      </details>
+      <div class="actions">
+        <button id="preview">Preview</button>
+        <button class="secondary" id="download_image">Download JPEG</button>
+        <button class="secondary" id="download_epub">Download cover EPUB</button>
+      </div>
+      <p class="hint">Cover EPUB: transfer to Kindle, enable Display Cover (ad-free), open this book, then sleep. JPEG is for archiving or jailbroken KOReader paths.</p>
+      <div id="status" class="status" role="status"></div>
+    </aside>
+    <section class="panel viewer">
+      <figure><figcaption>Source</figcaption><img id="source_preview" alt=""></figure>
+      <figure><figcaption>Kindle output</figcaption><img id="processed_preview" alt=""></figure>
+      <div class="stats" id="stats"></div>
+    </section>
+  </div>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

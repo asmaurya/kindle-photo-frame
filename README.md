@@ -3,6 +3,8 @@
 Turn a jailbroken Kindle running KOReader into an offline, low-power digital photo frame.
 Photos stay on the Kindle; the plugin does not use Wi-Fi.
 
+**Raspberry Pi (this fork):** stateless web upload → process → download JPEG or cover EPUB on your LAN. See [raspi/README.md](raspi/README.md).
+
 ![Kindle Photo Frame](docs/images/kindle-photo-frame-result.jpg)
 
 ## Will it work on my Kindle?

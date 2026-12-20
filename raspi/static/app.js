@@ -1,0 +1,120 @@
+const $ = (id) => document.getElementById(id);
+const sliderIds = ["autocontrast_cutoff", "gamma", "contrast", "sharpness"];
+const settingIds = ["device", "custom_width", "custom_height", ...sliderIds, "preset", "fit"];
+let presets = {};
+let authRequired = false;
+
+function status(msg, err = false) {
+  $("status").textContent = msg;
+  $("status").className = "status" + (err ? " error" : "");
+}
+
+function headers() {
+  const h = {};
+  const t = $("auth_token").value.trim();
+  if (t) h["X-Auth-Token"] = t;
+  return h;
+}
+
+function values() {
+  const data = {};
+  for (const id of settingIds) data[id] = $(id).value;
+  if (data.preset === "custom") data.preset = "none";
+  return data;
+}
+
+function updateOutputs() {
+  for (const id of sliderIds) $(id + "_out").textContent = $(id).value;
+}
+
+function updateDeviceUI() {
+  const device = $("device").value;
+  const profiles = window.deviceProfiles || {};
+  const profile = profiles[device];
+  const custom = device === "custom";
+  $("custom_size").hidden = !custom;
+  const w = custom ? Number($("custom_width").value) : profile?.size[0];
+  const h = custom ? Number($("custom_height").value) : profile?.size[1];
+  $("resolution_summary").textContent =
+    w && h ? `Target output ${w} × ${h} grayscale.` : "Choose a Kindle model.";
+}
+
+function applyPreset(name) {
+  if (!presets[name]) return;
+  for (const [k, v] of Object.entries(presets[name])) {
+    if ($(k)) $(k).value = v;
+  }
+  updateOutputs();
+}
+
+async function apiPreview() {
+  const file = $("file").files[0];
+  if (!file) return status("Choose a photo first.", true);
+  status("Rendering preview…");
+  const form = new FormData();
+  form.append("file", file);
+  form.append("settings", JSON.stringify(values()));
+  const res = await fetch("/api/preview", { method: "POST", body: form, headers: headers() });
+  const body = await res.json();
+  if (!res.ok) return status(body.detail || "Preview failed", true);
+  $("source_preview").src = body.source_image;
+  $("processed_preview").src = body.image;
+  $("stats").textContent = `Mean ${body.mean} · σ ${body.standard_deviation} · ${body.width}×${body.height}`;
+  status("Preview ready.");
+}
+
+async function apiDownload(path) {
+  const file = $("file").files[0];
+  if (!file) return status("Choose a photo first.", true);
+  status("Processing…");
+  const form = new FormData();
+  form.append("file", file);
+  form.append("settings", JSON.stringify(values()));
+  if (path.includes("epub")) {
+    form.append("title", $("epub_title").value || file.name.replace(/\.\w+$/, "") || "Kindle Cover");
+  }
+  const res = await fetch(path, { method: "POST", body: form, headers: headers() });
+  if (!res.ok) {
+    let detail = "Request failed";
+    try {
+      detail = (await res.json()).detail || detail;
+    } catch (_) {}
+    return status(detail, true);
+  }
+  const blob = await res.blob();
+  const disp = res.headers.get("Content-Disposition") || "";
+  const match = /filename="([^"]+)"/.exec(disp);
+  const name = match ? match[1] : "kindle-export";
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+  status("Download started.");
+}
+
+$("preview").onclick = apiPreview;
+$("download_image").onclick = () => apiDownload("/api/process");
+$("download_epub").onclick = () => apiDownload("/api/process/epub");
+$("preset").onchange = (e) => applyPreset(e.target.value);
+for (const id of sliderIds) $(id).addEventListener("input", updateOutputs);
+$("device").addEventListener("change", updateDeviceUI);
+
+(async () => {
+  updateOutputs();
+  const res = await fetch("/api/defaults");
+  const d = await res.json();
+  presets = d.presets;
+  window.deviceProfiles = d.device_profiles;
+  authRequired = d.auth_required;
+  $("token_box").hidden = !authRequired;
+  applyPreset("medium");
+  const sel = $("device");
+  sel.replaceChildren(
+    ...Object.entries(d.device_profiles).map(([k, p]) => new Option(p.label, k)),
+    new Option("Custom resolution", "custom")
+  );
+  sel.value = "pw3";
+  updateDeviceUI();
+})();

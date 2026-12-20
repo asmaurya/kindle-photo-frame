@@ -37,7 +37,7 @@ DEVICE_PROFILES = {
         "size": (1072, 1448),
     },
     "pw1_2": {
-        "label": "Kindle Paperwhite (1st / 2nd generation)",
+        "label": "Kindle Paperwhite 6th gen (2013) / 1st–2nd gen — 758×1024",
         "size": (758, 1024),
     },
     "pw3": {

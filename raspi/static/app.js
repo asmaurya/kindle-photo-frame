@@ -134,7 +134,7 @@ async function loadDefaults() {
     ...entries.map(([k, p]) => new Option(p.label, k)),
     new Option("Custom resolution", "custom")
   );
-  sel.value = profiles.pw3 ? "pw3" : entries[0][0];
+  sel.value = profiles.pw1_2 ? "pw1_2" : profiles.pw3 ? "pw3" : entries[0][0];
   updateDeviceUI();
   status(authRequired ? "Enter your API token before Preview or Download." : "Ready.");
 }

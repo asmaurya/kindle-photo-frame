@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kindle Photo Prep (Pi)</title>
-  <link rel="stylesheet" href="/static/style.css?v=4">
+  <link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 <main>
@@ -24,19 +24,7 @@
         <label>Output height<input id="custom_height" type="number" min="1" max="10000" value="1024"></label>
       </div>
       <label class="checkbox"><input type="checkbox" id="crop_enabled"> Manual crop on source photo</label>
-      <div id="crop_controls" class="crop-controls" hidden>
-        <span class="crop-controls-label">Crop orientation</span>
-        <div class="crop-orient-group" role="group" aria-label="Crop orientation">
-          <button type="button" class="secondary crop-orient active" id="crop_orient_portrait" data-landscape="0">Portrait</button>
-          <button type="button" class="secondary crop-orient" id="crop_orient_landscape" data-landscape="1">Landscape</button>
-        </div>
-        <button type="button" class="secondary crop-reset" id="crop_reset">Reset frame</button>
-        <div class="crop-decision" id="crop_decision" hidden>
-          <button type="button" class="crop-btn crop-btn-cancel" id="crop_cancel" title="Cancel crop" aria-label="Cancel crop">✕</button>
-          <button type="button" class="crop-btn crop-btn-confirm" id="crop_confirm" title="Confirm crop" aria-label="Confirm crop">✓</button>
-        </div>
-        <p class="crop-help" id="crop_help">Adjust the frame on the source photo, then tap ✓ to confirm. ✕ cancels.</p>
-      </div>
+      <p class="crop-sidebar-hint" id="crop_sidebar_hint" hidden>Yellow frame on source — click Preview to render that area on the right.</p>
       <div class="row">
         <label>Preset<select id="preset">
           <option value="gentle">Gentle</option>
@@ -73,21 +61,20 @@
     <section class="panel viewer">
       <div class="viewer-grid">
         <figure class="source-figure">
-          <figcaption>Source <span id="crop_hint" class="crop-hint" hidden>— crop active</span></figcaption>
+          <figcaption>Source <span id="crop_hint" class="crop-hint" hidden>— drag yellow frame</span></figcaption>
           <div id="crop_stage" class="crop-stage">
             <img id="source_preview" alt="">
-            <div id="crop_shade" class="crop-shade" hidden aria-hidden="true">
-              <div class="crop-dim crop-dim-top"></div>
-              <div class="crop-dim crop-dim-left"></div>
-              <div class="crop-dim crop-dim-right"></div>
-              <div class="crop-dim crop-dim-bottom"></div>
-            </div>
             <div id="crop_box" class="crop-box" hidden>
               <div class="crop-drag-surface" data-crop-mode="move" title="Drag to move"></div>
               <div class="crop-corner crop-corner-nw" data-crop-mode="resize-nw" title="Resize"></div>
               <div class="crop-corner crop-corner-ne" data-crop-mode="resize-ne" title="Resize"></div>
               <div class="crop-corner crop-corner-se" data-crop-mode="resize-se" title="Resize"></div>
               <div class="crop-corner crop-corner-sw" data-crop-mode="resize-sw" title="Resize"></div>
+            </div>
+            <div id="crop_tools" class="crop-tools" hidden>
+              <button type="button" class="crop-tool crop-orient active" id="crop_orient_portrait" data-landscape="0" title="Portrait" aria-label="Portrait crop"><span class="crop-glyph crop-glyph-portrait" aria-hidden="true"></span></button>
+              <button type="button" class="crop-tool crop-orient" id="crop_orient_landscape" data-landscape="1" title="Landscape" aria-label="Landscape crop"><span class="crop-glyph crop-glyph-landscape" aria-hidden="true"></span></button>
+              <button type="button" class="crop-tool" id="crop_reset" title="Reset frame" aria-label="Reset crop frame">↺</button>
             </div>
           </div>
         </figure>
@@ -101,6 +88,6 @@
     </section>
   </div>
 </main>
-<script src="/static/app.js?v=4"></script>
+<script src="/static/app.js?v=5"></script>
 </body>
 </html>

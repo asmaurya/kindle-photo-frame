@@ -29,38 +29,29 @@ figure { margin:0; }
 button:disabled { opacity:0.55; cursor:wait; }
 .checkbox { display:flex; align-items:center; gap:8px; color:var(--ink); font-size:13px; margin:10px 0; }
 .checkbox input { width:auto; margin:0; }
-.crop-controls { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; font-size:12px; color:var(--muted); }
-.crop-orient-group { display:flex; gap:6px; flex-wrap:wrap; }
-.crop-orient.active { outline:2px solid var(--accent); }
-.crop-reset { align-self:flex-start; padding:6px 10px; font-size:12px; }
-.crop-decision { display:flex; gap:12px; align-items:center; justify-content:center; margin:4px 0; }
-.crop-btn {
-  width:44px; height:44px; border-radius:50%; border:2px solid; font-size:22px; font-weight:700;
-  line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer;
-}
-.crop-btn-cancel { background:#3a1f1c; border-color:#e85c4a; color:#ff9288; }
-.crop-btn-confirm { background:#1e3a28; border-color:#5ecf8a; color:#8ff0b0; }
-.crop-help { margin:0; font-size:11px; line-height:1.35; color:var(--muted); }
-.crop-stage { position:relative; width:100%; line-height:0; overflow:hidden; border-radius:8px; }
+.crop-sidebar-hint { margin:-4px 0 10px; font-size:11px; color:var(--muted); line-height:1.35; }
+.crop-stage { position:relative; width:100%; line-height:0; border-radius:8px; }
 .crop-stage img { width:100%; max-height:70vh; object-fit:contain; vertical-align:top; }
-.crop-stage.crop-editing img { pointer-events:none; user-select:none; }
-.crop-shade {
-  position:absolute; z-index:3; pointer-events:none; overflow:hidden; border-radius:4px;
-}
-.crop-dim {
-  position:absolute; background:rgba(248,246,242,0.52);
-  backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
-}
-.crop-stage.crop-confirmed .crop-dim { background:rgba(248,246,242,0.62); backdrop-filter:blur(3px); }
+.crop-stage.crop-active img { pointer-events:none; user-select:none; }
 .crop-box {
-  position:absolute; box-sizing:border-box; z-index:5; border:2px solid var(--accent);
+  position:absolute; box-sizing:border-box; z-index:5;
+  border:2px solid var(--accent); box-shadow:0 0 0 1px rgba(0,0,0,0.35);
   touch-action:none; pointer-events:auto; background:transparent;
 }
-.crop-stage.crop-confirmed .crop-box {
-  pointer-events:none; border-color:#8ff0b0; box-shadow:inset 0 0 0 1px rgba(143,240,176,0.35);
+.crop-tools {
+  position:absolute; z-index:6; display:flex; gap:6px; align-items:center;
+  padding:4px 6px; border-radius:8px; background:rgba(24,24,23,0.92);
+  border:1px solid var(--line); pointer-events:auto;
 }
-.crop-stage.crop-confirmed .crop-drag-surface,
-.crop-stage.crop-confirmed .crop-corner { display:none; }
+.crop-tool {
+  width:32px; height:32px; padding:0; border-radius:6px; border:1px solid #56534d;
+  background:#373632; color:var(--ink); font-size:16px; line-height:1; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.crop-tool.crop-orient.active { border-color:var(--accent); outline:1px solid var(--accent); }
+.crop-glyph { display:block; border:2px solid currentColor; border-radius:2px; }
+.crop-glyph-portrait { width:10px; height:14px; }
+.crop-glyph-landscape { width:14px; height:10px; }
 .crop-drag-surface {
   position:absolute; inset:0; cursor:grab;
 }

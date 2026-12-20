@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kindle Photo Prep (Pi)</title>
-  <link rel="stylesheet" href="/static/style.css?v=2">
+  <link rel="stylesheet" href="/static/style.css?v=3">
 </head>
 <body>
 <main>
@@ -30,6 +30,11 @@
           <button type="button" class="secondary crop-orient active" id="crop_orient_portrait" data-landscape="0">Portrait</button>
           <button type="button" class="secondary crop-orient" id="crop_orient_landscape" data-landscape="1">Landscape</button>
         </div>
+        <div class="crop-actions">
+          <button type="button" class="secondary" id="crop_reset">Reset frame</button>
+          <button type="button" id="crop_apply">Apply crop</button>
+        </div>
+        <p class="crop-help">Drag inside the frame to move. Drag corners to make the crop smaller or larger (aspect stays locked).</p>
       </div>
       <div class="row">
         <label>Preset<select id="preset">
@@ -67,11 +72,15 @@
     <section class="panel viewer">
       <div class="viewer-grid">
         <figure class="source-figure">
-          <figcaption>Source <span id="crop_hint" class="crop-hint" hidden>— drag frame</span></figcaption>
+          <figcaption>Source <span id="crop_hint" class="crop-hint" hidden>— crop active</span></figcaption>
           <div id="crop_stage" class="crop-stage">
             <img id="source_preview" alt="">
             <div id="crop_box" class="crop-box" hidden>
-              <span class="crop-handle" id="crop_handle" title="Drag to move"></span>
+              <div class="crop-drag-surface" data-crop-mode="move" title="Drag to move"></div>
+              <div class="crop-corner crop-corner-nw" data-crop-mode="resize-nw" title="Resize"></div>
+              <div class="crop-corner crop-corner-ne" data-crop-mode="resize-ne" title="Resize"></div>
+              <div class="crop-corner crop-corner-se" data-crop-mode="resize-se" title="Resize"></div>
+              <div class="crop-corner crop-corner-sw" data-crop-mode="resize-sw" title="Resize"></div>
             </div>
           </div>
         </figure>
@@ -85,6 +94,6 @@
     </section>
   </div>
 </main>
-<script src="/static/app.js?v=2"></script>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ let cropLandscape = false;
 let cropPixels = null;
 let localObjectUrl = null;
 let cropDrag = null;
+const CROP_MIN_PX = 32;
 
 function setPreviewBusy(busy) {
   const overlay = $("preview_busy");
@@ -17,6 +18,8 @@ function setPreviewBusy(busy) {
   overlay.hidden = !on;
   overlay.setAttribute("aria-hidden", String(!on));
   $("preview").disabled = on;
+  const cropApply = $("crop_apply");
+  if (cropApply) cropApply.disabled = on;
 }
 
 function status(msg, err = false) {
@@ -110,12 +113,42 @@ function applyPreset(name) {
   updateOutputs();
 }
 
+function cropAspectRatio() {
+  const { w, h } = cropAspectWH();
+  return w / h;
+}
+
+function imageDisplayMetrics(img) {
+  const ir = img.getBoundingClientRect();
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  if (!nw || !nh || !ir.width) return null;
+  const scale = Math.min(ir.width / nw, ir.height / nh);
+  const dw = nw * scale;
+  const dh = nh * scale;
+  const stage = $("crop_stage");
+  const sr = stage.getBoundingClientRect();
+  const ox = ir.left - sr.left + (ir.width - dw) / 2;
+  const oy = ir.top - sr.top + (ir.height - dh) / 2;
+  return { scale, ox, oy, dw, dh, nw, nh };
+}
+
 function updateCropChrome() {
   const on = $("crop_enabled").checked;
   $("crop_controls").hidden = !on;
   $("crop_hint").hidden = !on;
-  $("crop_box").hidden = !on;
-  if (on) resetCropRect();
+  $("crop_stage")?.classList.toggle("crop-active", on);
+  if (!on) {
+    $("crop_box").hidden = true;
+    return;
+  }
+  const img = $("source_preview");
+  if (!img?.naturalWidth) {
+    status("Choose a photo first, then adjust the crop frame.", true);
+    $("crop_box").hidden = true;
+    return;
+  }
+  if (!cropPixels) resetCropRect();
   else layoutCropBox();
 }
 
@@ -126,29 +159,18 @@ function layoutCropBox() {
     if (box) box.hidden = true;
     return;
   }
-  const ir = img.getBoundingClientRect();
-  if (!ir.width || !img.naturalWidth) return;
-  const sx = ir.width / img.naturalWidth;
-  const sy = ir.height / img.naturalHeight;
-  const stage = $("crop_stage");
-  const sr = stage.getBoundingClientRect();
-  const left = ir.left - sr.left + cropPixels.x * sx;
-  const top = ir.top - sr.top + cropPixels.y * sy;
-  box.style.left = `${left}px`;
-  box.style.top = `${top}px`;
-  box.style.width = `${cropPixels.w * sx}px`;
-  box.style.height = `${cropPixels.h * sy}px`;
+  const m = imageDisplayMetrics(img);
+  if (!m) return;
+  box.style.left = `${m.ox + cropPixels.x * m.scale}px`;
+  box.style.top = `${m.oy + cropPixels.y * m.scale}px`;
+  box.style.width = `${cropPixels.w * m.scale}px`;
+  box.style.height = `${cropPixels.h * m.scale}px`;
   box.hidden = false;
 }
 
-function resetCropRect() {
-  const img = $("source_preview");
-  if (!img.naturalWidth) return;
-  const { w: tw, h: th } = cropAspectWH();
-  const aspect = tw / th;
-  const nw = img.naturalWidth;
-  const nh = img.naturalHeight;
-  let cw, ch;
+function largestCropInside(nw, nh, aspect) {
+  let cw;
+  let ch;
   if (nw / nh > aspect) {
     ch = nh;
     cw = ch * aspect;
@@ -156,6 +178,16 @@ function resetCropRect() {
     cw = nw;
     ch = cw / aspect;
   }
+  return { w: cw, h: ch };
+}
+
+function resetCropRect() {
+  const img = $("source_preview");
+  if (!img.naturalWidth) return;
+  const aspect = cropAspectRatio();
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  const { w: cw, h: ch } = largestCropInside(nw, nh, aspect);
   cropPixels = {
     x: (nw - cw) / 2,
     y: (nh - ch) / 2,
@@ -163,6 +195,72 @@ function resetCropRect() {
     h: ch,
   };
   layoutCropBox();
+  status("Crop frame reset. Drag to move or pull corners to resize, then Apply crop.");
+}
+
+function fitCropSize(w, h, aspect, maxW, maxH) {
+  let newW = w;
+  let newH = newW / aspect;
+  if (newH > maxH) {
+    newH = maxH;
+    newW = newH * aspect;
+  }
+  if (newW > maxW) {
+    newW = maxW;
+    newH = newW / aspect;
+  }
+  newW = Math.max(CROP_MIN_PX, newW);
+  newH = Math.max(CROP_MIN_PX, newH);
+  return { w: newW, h: newH };
+}
+
+function applyCropDrag(mode, dxImg, dyImg, start) {
+  const img = $("source_preview");
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  const aspect = cropAspectRatio();
+  if (mode === "move") {
+    let x = start.x + dxImg;
+    let y = start.y + dyImg;
+    x = Math.max(0, Math.min(x, nw - start.w));
+    y = Math.max(0, Math.min(y, nh - start.h));
+    cropPixels = { x, y, w: start.w, h: start.h };
+    return;
+  }
+  let x = start.x;
+  let y = start.y;
+  let newW = start.w;
+  let newH = start.h;
+  if (mode === "resize-se") {
+    const rawW = start.w + dxImg;
+    const sized = fitCropSize(rawW, rawW / aspect, aspect, nw - start.x, nh - start.y);
+    newW = sized.w;
+    newH = sized.h;
+  } else if (mode === "resize-nw") {
+    const rawW = start.w - dxImg;
+    const sized = fitCropSize(rawW, rawW / aspect, aspect, start.x + start.w, start.y + start.h);
+    newW = sized.w;
+    newH = sized.h;
+    x = start.x + start.w - newW;
+    y = start.y + start.h - newH;
+  } else if (mode === "resize-sw") {
+    const rawW = start.w - dxImg;
+    const sized = fitCropSize(rawW, rawW / aspect, aspect, start.x + start.w, nh - start.y);
+    newW = sized.w;
+    newH = sized.h;
+    x = start.x + start.w - newW;
+    y = start.y;
+  } else if (mode === "resize-ne") {
+    const rawW = start.w + dxImg;
+    const sized = fitCropSize(rawW, rawW / aspect, aspect, nw - start.x, start.y + start.h);
+    newW = sized.w;
+    newH = sized.h;
+    x = start.x;
+    y = start.y + start.h - newH;
+  }
+  x = Math.max(0, Math.min(x, nw - newW));
+  y = Math.max(0, Math.min(y, nh - newH));
+  cropPixels = { x, y, w: newW, h: newH };
 }
 
 function cropPayload() {
@@ -205,53 +303,79 @@ function setCropLandscape(landscape) {
   if ($("crop_enabled").checked) resetCropRect();
 }
 
-function startCropDrag(clientX, clientY) {
-  if (!cropPixels) return;
-  cropDrag = { startX: clientX, startY: clientY, ox: cropPixels.x, oy: cropPixels.y };
+function startCropPointer(clientX, clientY, mode) {
+  if (!cropPixels || !$("crop_enabled").checked) return;
+  cropDrag = {
+    mode,
+    startX: clientX,
+    startY: clientY,
+    rect: { ...cropPixels },
+  };
 }
 
-function moveCropDrag(clientX, clientY) {
-  if (!cropDrag || !cropPixels) return;
+function moveCropPointer(clientX, clientY) {
+  if (!cropDrag) return;
   const img = $("source_preview");
-  const ir = img.getBoundingClientRect();
-  if (!ir.width) return;
-  const sx = img.naturalWidth / ir.width;
-  const sy = img.naturalHeight / ir.height;
-  let nx = cropDrag.ox + (clientX - cropDrag.startX) * sx;
-  let ny = cropDrag.oy + (clientY - cropDrag.startY) * sy;
-  nx = Math.max(0, Math.min(nx, img.naturalWidth - cropPixels.w));
-  ny = Math.max(0, Math.min(ny, img.naturalHeight - cropPixels.h));
-  cropPixels.x = nx;
-  cropPixels.y = ny;
+  const m = imageDisplayMetrics(img);
+  if (!m) return;
+  const dxImg = (clientX - cropDrag.startX) / m.scale;
+  const dyImg = (clientY - cropDrag.startY) / m.scale;
+  applyCropDrag(cropDrag.mode, dxImg, dyImg, cropDrag.rect);
   layoutCropBox();
+}
+
+function endCropPointer() {
+  if (cropDrag && $("crop_enabled").checked) {
+    status("Crop adjusted — click Apply crop (or Preview) to update Kindle output.");
+  }
+  cropDrag = null;
+}
+
+function cropPointerTarget(el) {
+  if (!el) return null;
+  const mode = el.dataset?.cropMode;
+  if (mode) return mode;
+  return el.closest?.("[data-crop-mode]")?.dataset?.cropMode || null;
 }
 
 const cropBox = $("crop_box");
 if (cropBox) {
   cropBox.addEventListener("mousedown", (e) => {
     if (!$("crop_enabled").checked) return;
+    const mode = cropPointerTarget(e.target);
+    if (!mode) return;
     e.preventDefault();
-    startCropDrag(e.clientX, e.clientY);
+    e.stopPropagation();
+    startCropPointer(e.clientX, e.clientY, mode);
   });
   cropBox.addEventListener(
     "touchstart",
     (e) => {
       if (!$("crop_enabled").checked || !e.touches.length) return;
-      startCropDrag(e.touches[0].clientX, e.touches[0].clientY);
+      const mode = cropPointerTarget(e.target);
+      if (!mode) return;
+      startCropPointer(e.touches[0].clientX, e.touches[0].clientY, mode);
     },
     { passive: true }
   );
 }
-window.addEventListener("mousemove", (e) => moveCropDrag(e.clientX, e.clientY));
-window.addEventListener("mouseup", () => {
-  cropDrag = null;
+window.addEventListener("mousemove", (e) => {
+  if (cropDrag) {
+    e.preventDefault();
+    moveCropPointer(e.clientX, e.clientY);
+  }
 });
-window.addEventListener("touchmove", (e) => {
-  if (cropDrag && e.touches.length) moveCropDrag(e.touches[0].clientX, e.touches[0].clientY);
-});
-window.addEventListener("touchend", () => {
-  cropDrag = null;
-});
+window.addEventListener("mouseup", endCropPointer);
+window.addEventListener(
+  "touchmove",
+  (e) => {
+    if (cropDrag && e.touches.length) {
+      moveCropPointer(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  },
+  { passive: true }
+);
+window.addEventListener("touchend", endCropPointer);
 window.addEventListener("resize", () => layoutCropBox());
 
 $("file")?.addEventListener("change", (e) => {
@@ -260,6 +384,16 @@ $("file")?.addEventListener("change", (e) => {
 });
 
 $("crop_enabled")?.addEventListener("change", updateCropChrome);
+$("crop_reset")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  resetCropRect();
+});
+$("crop_apply")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  if (!$("crop_enabled").checked) return;
+  if (!cropPixels) return status("Set the crop frame on the source image first.", true);
+  apiPreview();
+});
 $("crop_orient_portrait")?.addEventListener("click", () => setCropLandscape(false));
 $("crop_orient_landscape")?.addEventListener("click", () => setCropLandscape(true));
 $("custom_width")?.addEventListener("change", () => {
@@ -290,7 +424,11 @@ async function apiPreview() {
     $("processed_preview").src = body.image;
     $("stats").textContent = `Mean ${body.mean} · σ ${body.standard_deviation} · ${body.width}×${body.height}`;
     layoutCropBox();
-    status("Preview ready.");
+    status(
+      $("crop_enabled").checked
+        ? "Preview ready (crop applied to Kindle output)."
+        : "Preview ready."
+    );
   } finally {
     setPreviewBusy(false);
   }

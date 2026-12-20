@@ -491,6 +491,26 @@ async function apiPreview() {
   }
 }
 
+async function refreshKindleEpubLink() {
+  const box = $("epub_kindle_host");
+  const link = $("epub_kindle_url");
+  if (!box || !link) return;
+  try {
+    const res = await fetch("/api/epub/current", { cache: "no-store" });
+    const d = await res.json();
+    if (!d.available) {
+      box.hidden = true;
+      return;
+    }
+    const url = `${window.location.origin}${d.path}`;
+    link.href = d.path;
+    link.textContent = url;
+    box.hidden = false;
+  } catch (_) {
+    box.hidden = true;
+  }
+}
+
 async function apiDownload(path) {
   const file = $("file").files[0];
   if (!file) return status("Choose a photo first.", true);
@@ -520,6 +540,7 @@ async function apiDownload(path) {
   a.click();
   URL.revokeObjectURL(url);
   status("Download started.");
+  if (path.includes("epub")) await refreshKindleEpubLink();
 }
 
 $("preview").onclick = apiPreview;
@@ -578,6 +599,7 @@ async function loadDefaults() {
   sel.onchange = syncTemplateDimensions;
   syncTemplateDimensions();
   status(authRequired ? "Enter your API token before Preview or Download." : "Ready.");
+  await refreshKindleEpubLink();
 }
 
 $("reload_defaults")?.addEventListener("click", () => loadDefaults());

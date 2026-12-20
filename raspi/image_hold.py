@@ -18,11 +18,13 @@ def stash_latest_image(
     *,
     filename: str,
     media_type: str,
+    slug: str,
 ) -> None:
     IMAGE_HOLD_FILE.parent.mkdir(parents=True, exist_ok=True)
     meta = {
         "filename": filename,
         "media_type": media_type,
+        "slug": slug,
         "updated_at": datetime.now(UTC).isoformat(),
     }
     with _lock:

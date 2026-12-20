@@ -27,6 +27,20 @@ figure { margin:0; }
 }
 @keyframes preview-spin { to { transform:rotate(360deg); } }
 button:disabled { opacity:0.55; cursor:wait; }
+.checkbox { display:flex; align-items:center; gap:8px; color:var(--ink); font-size:13px; margin:10px 0; }
+.checkbox input { width:auto; margin:0; }
+.crop-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px; font-size:12px; color:var(--muted); }
+.crop-orient-group { display:flex; gap:6px; }
+.crop-orient.active { outline:2px solid var(--accent); }
+.crop-stage { position:relative; width:100%; line-height:0; }
+.crop-stage img { width:100%; max-height:70vh; object-fit:contain; }
+.crop-box {
+  position:absolute; box-sizing:border-box; border:2px solid var(--accent);
+  box-shadow:0 0 0 9999px rgba(0,0,0,0.5); cursor:move; touch-action:none;
+}
+.crop-handle { display:block; width:100%; height:100%; min-height:44px; }
+.crop-hint { color:var(--muted); font-size:12px; font-weight:normal; }
+input[readonly] { opacity:0.85; }
 img { width:100%; max-height:70vh; object-fit:contain; background:#0d0d0c; border:1px solid #3c3a36; border-radius:8px; }
 .status { margin-top:10px; color:var(--muted); min-height:1.2em; }
 .status.error { color:#ff9288; }

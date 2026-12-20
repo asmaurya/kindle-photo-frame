@@ -4,6 +4,10 @@ const settingIds = ["device", "custom_width", "custom_height", ...sliderIds, "pr
 let presets = {};
 let authRequired = false;
 let previewBusyCount = 0;
+let cropLandscape = false;
+let cropPixels = null;
+let localObjectUrl = null;
+let cropDrag = null;
 
 function setPreviewBusy(busy) {
   const overlay = $("preview_busy");
@@ -27,11 +31,41 @@ function headers() {
   return h;
 }
 
-function values() {
-  const data = {};
-  for (const id of settingIds) data[id] = $(id).value;
-  if (data.preset === "custom") data.preset = "none";
-  return data;
+function templateBaseSize() {
+  const device = $("device").value;
+  const profiles = window.deviceProfiles || {};
+  if (device === "custom") {
+    return {
+      w: Number($("custom_width").value) || 1072,
+      h: Number($("custom_height").value) || 1448,
+    };
+  }
+  const size = profiles[device]?.size;
+  if (size) return { w: size[0], h: size[1] };
+  return { w: 758, h: 1024 };
+}
+
+function cropAspectWH() {
+  const { w, h } = templateBaseSize();
+  return cropLandscape ? { w: h, h: w } : { w, h };
+}
+
+function syncTemplateDimensions() {
+  const device = $("device").value;
+  const custom = device === "custom";
+  const { w, h } = templateBaseSize();
+  if (!custom) {
+    const profiles = window.deviceProfiles || {};
+    const size = profiles[device]?.size;
+    if (size) {
+      $("custom_width").value = String(size[0]);
+      $("custom_height").value = String(size[1]);
+    }
+  }
+  $("custom_width").readOnly = !custom;
+  $("custom_height").readOnly = !custom;
+  updateDeviceUI();
+  if ($("crop_enabled").checked) resetCropRect();
 }
 
 function updateOutputs() {
@@ -39,13 +73,7 @@ function updateOutputs() {
 }
 
 function updateDeviceUI() {
-  const device = $("device").value;
-  const profiles = window.deviceProfiles || {};
-  const profile = profiles[device];
-  const custom = device === "custom";
-  $("custom_size").hidden = !custom;
-  const w = custom ? Number($("custom_width").value) : profile?.size[0];
-  const h = custom ? Number($("custom_height").value) : profile?.size[1];
+  const { w, h } = templateBaseSize();
   $("resolution_summary").textContent =
     w && h ? `Target output ${w} × ${h} grayscale.` : "Choose a Kindle model.";
 }
@@ -57,6 +85,167 @@ function applyPreset(name) {
   }
   updateOutputs();
 }
+
+function updateCropChrome() {
+  const on = $("crop_enabled").checked;
+  $("crop_controls").hidden = !on;
+  $("crop_hint").hidden = !on;
+  $("crop_box").hidden = !on;
+  if (on) resetCropRect();
+  else layoutCropBox();
+}
+
+function layoutCropBox() {
+  const box = $("crop_box");
+  const img = $("source_preview");
+  if (!box || !img || !cropPixels || !$("crop_enabled").checked) {
+    if (box) box.hidden = true;
+    return;
+  }
+  const ir = img.getBoundingClientRect();
+  if (!ir.width || !img.naturalWidth) return;
+  const sx = ir.width / img.naturalWidth;
+  const sy = ir.height / img.naturalHeight;
+  const stage = $("crop_stage");
+  const sr = stage.getBoundingClientRect();
+  const left = ir.left - sr.left + cropPixels.x * sx;
+  const top = ir.top - sr.top + cropPixels.y * sy;
+  box.style.left = `${left}px`;
+  box.style.top = `${top}px`;
+  box.style.width = `${cropPixels.w * sx}px`;
+  box.style.height = `${cropPixels.h * sy}px`;
+  box.hidden = false;
+}
+
+function resetCropRect() {
+  const img = $("source_preview");
+  if (!img.naturalWidth) return;
+  const { w: tw, h: th } = cropAspectWH();
+  const aspect = tw / th;
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  let cw, ch;
+  if (nw / nh > aspect) {
+    ch = nh;
+    cw = ch * aspect;
+  } else {
+    cw = nw;
+    ch = cw / aspect;
+  }
+  cropPixels = {
+    x: (nw - cw) / 2,
+    y: (nh - ch) / 2,
+    w: cw,
+    h: ch,
+  };
+  layoutCropBox();
+}
+
+function cropPayload() {
+  if (!$("crop_enabled").checked || !cropPixels) return null;
+  return {
+    x: Math.round(cropPixels.x),
+    y: Math.round(cropPixels.y),
+    w: Math.round(cropPixels.w),
+    h: Math.round(cropPixels.h),
+  };
+}
+
+function values() {
+  const data = {};
+  for (const id of settingIds) data[id] = $(id).value;
+  if (data.preset === "custom") data.preset = "none";
+  data.crop_enabled = $("crop_enabled").checked;
+  data.crop_landscape = cropLandscape;
+  const crop = cropPayload();
+  if (crop) data.crop = crop;
+  return data;
+}
+
+function loadLocalFile(file) {
+  if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
+  localObjectUrl = URL.createObjectURL(file);
+  const img = $("source_preview");
+  img.onload = () => {
+    if ($("crop_enabled").checked) resetCropRect();
+    else layoutCropBox();
+  };
+  img.src = localObjectUrl;
+}
+
+function setCropLandscape(landscape) {
+  cropLandscape = landscape;
+  for (const btn of document.querySelectorAll(".crop-orient")) {
+    btn.classList.toggle("active", btn.dataset.landscape === (landscape ? "1" : "0"));
+  }
+  if ($("crop_enabled").checked) resetCropRect();
+}
+
+function startCropDrag(clientX, clientY) {
+  if (!cropPixels) return;
+  cropDrag = { startX: clientX, startY: clientY, ox: cropPixels.x, oy: cropPixels.y };
+}
+
+function moveCropDrag(clientX, clientY) {
+  if (!cropDrag || !cropPixels) return;
+  const img = $("source_preview");
+  const ir = img.getBoundingClientRect();
+  if (!ir.width) return;
+  const sx = img.naturalWidth / ir.width;
+  const sy = img.naturalHeight / ir.height;
+  let nx = cropDrag.ox + (clientX - cropDrag.startX) * sx;
+  let ny = cropDrag.oy + (clientY - cropDrag.startY) * sy;
+  nx = Math.max(0, Math.min(nx, img.naturalWidth - cropPixels.w));
+  ny = Math.max(0, Math.min(ny, img.naturalHeight - cropPixels.h));
+  cropPixels.x = nx;
+  cropPixels.y = ny;
+  layoutCropBox();
+}
+
+const cropBox = $("crop_box");
+if (cropBox) {
+  cropBox.addEventListener("mousedown", (e) => {
+    if (!$("crop_enabled").checked) return;
+    e.preventDefault();
+    startCropDrag(e.clientX, e.clientY);
+  });
+  cropBox.addEventListener(
+    "touchstart",
+    (e) => {
+      if (!$("crop_enabled").checked || !e.touches.length) return;
+      startCropDrag(e.touches[0].clientX, e.touches[0].clientY);
+    },
+    { passive: true }
+  );
+}
+window.addEventListener("mousemove", (e) => moveCropDrag(e.clientX, e.clientY));
+window.addEventListener("mouseup", () => {
+  cropDrag = null;
+});
+window.addEventListener("touchmove", (e) => {
+  if (cropDrag && e.touches.length) moveCropDrag(e.touches[0].clientX, e.touches[0].clientY);
+});
+window.addEventListener("touchend", () => {
+  cropDrag = null;
+});
+window.addEventListener("resize", () => layoutCropBox());
+
+$("file")?.addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (file) loadLocalFile(file);
+});
+
+$("crop_enabled")?.addEventListener("change", updateCropChrome);
+$("crop_orient_portrait")?.addEventListener("click", () => setCropLandscape(false));
+$("crop_orient_landscape")?.addEventListener("click", () => setCropLandscape(true));
+$("custom_width")?.addEventListener("change", () => {
+  if ($("device").value === "custom" && $("crop_enabled").checked) resetCropRect();
+  updateDeviceUI();
+});
+$("custom_height")?.addEventListener("change", () => {
+  if ($("device").value === "custom" && $("crop_enabled").checked) resetCropRect();
+  updateDeviceUI();
+});
 
 async function apiPreview() {
   const file = $("file").files[0];
@@ -73,9 +262,10 @@ async function apiPreview() {
       status(body.detail || "Preview failed", true);
       return;
     }
-    $("source_preview").src = body.source_image;
+    if (!localObjectUrl) $("source_preview").src = body.source_image;
     $("processed_preview").src = body.image;
     $("stats").textContent = `Mean ${body.mean} · σ ${body.standard_deviation} · ${body.width}×${body.height}`;
+    layoutCropBox();
     status("Preview ready.");
   } finally {
     setPreviewBusy(false);
@@ -118,7 +308,7 @@ $("download_image").onclick = () => apiDownload("/api/process");
 $("download_epub").onclick = () => apiDownload("/api/process/epub");
 $("preset").onchange = (e) => applyPreset(e.target.value);
 for (const id of sliderIds) $(id).addEventListener("input", updateOutputs);
-$("device").addEventListener("change", updateDeviceUI);
+$("device").addEventListener("change", syncTemplateDimensions);
 
 async function loadDefaults() {
   updateOutputs();
@@ -154,7 +344,7 @@ async function loadDefaults() {
     new Option("Custom resolution", "custom")
   );
   sel.value = profiles.pw1_2 ? "pw1_2" : profiles.pw3 ? "pw3" : entries[0][0];
-  updateDeviceUI();
+  syncTemplateDimensions();
   status(authRequired ? "Enter your API token before Preview or Download." : "Ready.");
 }
 

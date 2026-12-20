@@ -478,9 +478,12 @@ async function apiPreview() {
     $("processed_preview").src = body.image;
     $("stats").textContent = `Mean ${body.mean} · σ ${body.standard_deviation} · ${body.width}×${body.height}`;
     layoutCropBox();
+    const land = cropModeOn() && cropLandscape;
     status(
       cropModeOn()
-        ? "Preview ready — Kindle output uses the yellow crop frame."
+        ? land
+          ? "Preview ready — landscape output (swapped width × height for your frame)."
+          : "Preview ready — Kindle output uses the yellow crop frame."
         : "Preview ready."
     );
   } finally {

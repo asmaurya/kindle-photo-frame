@@ -89,6 +89,9 @@ def parse_request_settings(settings_json: str, image_size: tuple[int, int]) -> t
     crop_box = parse_crop(payload, image_size)
     if crop_box is not None:
         options = {**options, "fit": "stretch"}
+    if crop_box is not None and payload.get("crop_landscape"):
+        out_w, out_h = options["size"]
+        options = {**options, "size": (out_h, out_w)}
     return options, crop_box
 
 

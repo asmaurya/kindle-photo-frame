@@ -352,12 +352,16 @@ async function loadDefaults() {
     return status("Could not load device list (bad response).", true);
   }
   if (!res.ok) {
-    $("token_box").hidden = false;
-    const hint =
-      res.status === 401
-        ? "Enter API token above, then click Reload settings."
-        : d.detail || "Could not load device list.";
-    return status(hint, true);
+    if (res.status === 401) {
+      $("token_box").hidden = false;
+      return status("Server requires an API token. Enter it above, then Reload settings.", true);
+    }
+    $("token_box").hidden = true;
+    const detail = typeof d?.detail === "string" ? d.detail : "";
+    return status(
+      detail || `Could not load device list (HTTP ${res.status}). Is the container running?`,
+      true
+    );
   }
   presets = d.presets || {};
   window.deviceProfiles = d.device_profiles || {};

@@ -9,8 +9,11 @@ Fork of [kuslota/kindle-photo-frame](https://github.com/kuslota/kindle-photo-fra
 From this directory (`raspi/`):
 
 ```bash
-export KINDLE_PREP_TOKEN='choose-a-long-random-secret'   # optional but recommended
+# Home LAN (no token field in the UI): leave unset or KINDLE_PREP_TOKEN=
 docker compose up -d --build
+
+# Shared / untrusted network: set a secret (UI will ask for it on Preview/Download only)
+# export KINDLE_PREP_TOKEN='choose-a-long-random-secret'
 ```
 
 Open `http://<pi-host>:8765/` on your LAN.

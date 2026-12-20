@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, ImageStat
@@ -26,7 +26,21 @@ STATIC_DIR = APP_DIR / "static"
 AUTH_TOKEN = os.environ.get("KINDLE_PREP_TOKEN", "").strip()
 MAX_UPLOAD_BYTES = int(os.environ.get("KINDLE_PREP_MAX_UPLOAD_MB", "32")) * 1024 * 1024
 
-app = FastAPI(title="Kindle Photo Prep (Pi)", version="1.0.0")
+app = FastAPI(title="Kindle Photo Prep (Pi)", version="1.1.0")
+
+KINDLE_HELP_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kindle downloads</title></head>
+<body style="font-family:system-ui,sans-serif;max-width:36em;margin:1.5em;line-height:1.45">
+<h1>Kindle Photo Prep</h1>
+<p>Latest files from your Pi (generate on the main page first):</p>
+<ul>
+<li><a href="/cover.epub">cover.epub</a> — cover EPUB</li>
+<li><a href="/cover.jpg">cover.jpg</a> — JPEG</li>
+</ul>
+<p><a href="/">Open photo prep</a></p>
+</body></html>"""
 
 
 def require_auth(
@@ -375,11 +389,20 @@ def api_epub_current() -> JSONResponse:
     )
 
 
-@app.get("/image/current")
-def download_current_image() -> Response:
-    packed = read_latest_image()
-    if packed is None:
-        raise HTTPException(status_code=404, detail="no hosted image yet")
+def _missing_slot_response(request: Request, *, kind: str) -> None:
+    message = (
+        f"Kindle photo prep: no {kind} on the Pi yet. "
+        "On your computer open the prep page, click Generate, then try this link again."
+    )
+    if "text/html" in (request.headers.get("accept") or "").lower():
+        raise HTTPException(
+            status_code=404,
+            detail=message,
+        )
+    raise HTTPException(status_code=404, detail=message)
+
+
+def build_image_download_response(packed: tuple[bytes, dict]) -> Response:
     body, meta = packed
     filename = meta.get("filename", "kindle.jpg")
     media_type = meta.get("media_type", "image/jpeg")
@@ -393,12 +416,7 @@ def download_current_image() -> Response:
     )
 
 
-@app.get("/epub/current")
-def download_current_epub() -> Response:
-    """Download the most recently generated cover EPUB (public on LAN for Kindle)."""
-    packed = read_latest_epub()
-    if packed is None:
-        raise HTTPException(status_code=404, detail="no cover EPUB hosted yet")
+def build_epub_download_response(packed: tuple[bytes, dict]) -> Response:
     epub_bytes, meta = packed
     filename = meta.get("filename", "kindle-cover.epub")
     return Response(
@@ -409,6 +427,42 @@ def download_current_epub() -> Response:
             "Cache-Control": "no-store",
         },
     )
+
+
+@app.get("/api/health")
+def api_health() -> JSONResponse:
+    return JSONResponse(
+        {
+            "ok": True,
+            "service": "kindle-photo-prep",
+            "epub_paths": ["/epub/current", "/cover.epub"],
+            "image_paths": ["/image/current", "/cover.jpg"],
+        }
+    )
+
+
+@app.get("/image/current")
+@app.get("/cover.jpg")
+def download_current_image(request: Request) -> Response:
+    packed = read_latest_image()
+    if packed is None:
+        _missing_slot_response(request, kind="JPEG")
+    return build_image_download_response(packed)
+
+
+@app.get("/epub/current")
+@app.get("/cover.epub")
+def download_current_epub(request: Request) -> Response:
+    """Download the most recently generated cover EPUB (public on LAN for Kindle)."""
+    packed = read_latest_epub()
+    if packed is None:
+        _missing_slot_response(request, kind="EPUB")
+    return build_epub_download_response(packed)
+
+
+@app.get("/kindle")
+def kindle_download_page() -> HTMLResponse:
+    return HTMLResponse(KINDLE_HELP_HTML)
 
 
 @app.get("/")

@@ -492,6 +492,10 @@ async function refreshHostedLinks() {
       any = true;
     }
     panel.hidden = !any;
+    const kindleNote = $("hosted_kindle_short");
+    if (kindleNote) kindleNote.hidden = !any;
+    const shortEpub = $("kindle_short_epub");
+    if (shortEpub) shortEpub.href = "/cover.epub";
   } catch (_) {
     panel.hidden = true;
   }

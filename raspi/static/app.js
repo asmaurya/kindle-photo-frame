@@ -536,8 +536,9 @@ async function apiGenerateEpub() {
       status(body.detail || "Generate failed", true);
       return;
     }
+    if (body.image) applyPreviewResponse(body);
     await refreshHostedLinks();
-    status("EPUB ready — use the link below or open on Kindle browser.");
+    status("EPUB ready — preview updated; JPEG and EPUB links below.");
   } finally {
     setPreviewBusy(false);
   }

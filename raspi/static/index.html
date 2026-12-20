@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kindle Photo Prep (Pi)</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
 <main>
@@ -30,11 +30,12 @@
           <button type="button" class="secondary crop-orient active" id="crop_orient_portrait" data-landscape="0">Portrait</button>
           <button type="button" class="secondary crop-orient" id="crop_orient_landscape" data-landscape="1">Landscape</button>
         </div>
-        <div class="crop-actions">
-          <button type="button" class="secondary" id="crop_reset">Reset frame</button>
-          <button type="button" id="crop_apply">Apply crop</button>
+        <button type="button" class="secondary crop-reset" id="crop_reset">Reset frame</button>
+        <div class="crop-decision" id="crop_decision" hidden>
+          <button type="button" class="crop-btn crop-btn-cancel" id="crop_cancel" title="Cancel crop" aria-label="Cancel crop">✕</button>
+          <button type="button" class="crop-btn crop-btn-confirm" id="crop_confirm" title="Confirm crop" aria-label="Confirm crop">✓</button>
         </div>
-        <p class="crop-help">Drag inside the frame to move. Drag corners to make the crop smaller or larger (aspect stays locked).</p>
+        <p class="crop-help" id="crop_help">Adjust the frame on the source photo, then tap ✓ to confirm. ✕ cancels.</p>
       </div>
       <div class="row">
         <label>Preset<select id="preset">
@@ -75,6 +76,12 @@
           <figcaption>Source <span id="crop_hint" class="crop-hint" hidden>— crop active</span></figcaption>
           <div id="crop_stage" class="crop-stage">
             <img id="source_preview" alt="">
+            <div id="crop_shade" class="crop-shade" hidden aria-hidden="true">
+              <div class="crop-dim crop-dim-top"></div>
+              <div class="crop-dim crop-dim-left"></div>
+              <div class="crop-dim crop-dim-right"></div>
+              <div class="crop-dim crop-dim-bottom"></div>
+            </div>
             <div id="crop_box" class="crop-box" hidden>
               <div class="crop-drag-surface" data-crop-mode="move" title="Drag to move"></div>
               <div class="crop-corner crop-corner-nw" data-crop-mode="resize-nw" title="Resize"></div>
@@ -94,6 +101,6 @@
     </section>
   </div>
 </main>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>

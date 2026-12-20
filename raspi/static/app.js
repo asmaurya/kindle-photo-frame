@@ -31,18 +31,43 @@ function headers() {
   return h;
 }
 
+function selectedProfileSize() {
+  const sel = $("device");
+  const opt = sel?.selectedOptions?.[0];
+  if (opt?.dataset?.outWidth && opt?.dataset?.outHeight) {
+    return { w: Number(opt.dataset.outWidth), h: Number(opt.dataset.outHeight) };
+  }
+  const device = sel?.value;
+  const size = (window.deviceProfiles || {})[device]?.size;
+  if (size && size.length >= 2) return { w: Number(size[0]), h: Number(size[1]) };
+  return null;
+}
+
 function templateBaseSize() {
   const device = $("device").value;
-  const profiles = window.deviceProfiles || {};
   if (device === "custom") {
     return {
       w: Number($("custom_width").value) || 1072,
       h: Number($("custom_height").value) || 1448,
     };
   }
-  const size = profiles[device]?.size;
-  if (size) return { w: size[0], h: size[1] };
+  const fromSelect = selectedProfileSize();
+  if (fromSelect) return fromSelect;
   return { w: 758, h: 1024 };
+}
+
+function setOutputDimensionFields(w, h, editable) {
+  for (const [id, val] of [
+    ["custom_width", w],
+    ["custom_height", h],
+  ]) {
+    const el = $(id);
+    if (!el) continue;
+    el.readOnly = false;
+    el.value = String(val);
+    el.defaultValue = String(val);
+    el.readOnly = !editable;
+  }
 }
 
 function cropAspectWH() {
@@ -53,17 +78,16 @@ function cropAspectWH() {
 function syncTemplateDimensions() {
   const device = $("device").value;
   const custom = device === "custom";
-  const { w, h } = templateBaseSize();
   if (!custom) {
-    const profiles = window.deviceProfiles || {};
-    const size = profiles[device]?.size;
-    if (size) {
-      $("custom_width").value = String(size[0]);
-      $("custom_height").value = String(size[1]);
-    }
+    const size = selectedProfileSize() || templateBaseSize();
+    setOutputDimensionFields(size.w, size.h, false);
+  } else {
+    setOutputDimensionFields(
+      Number($("custom_width").value) || 1072,
+      Number($("custom_height").value) || 1448,
+      true
+    );
   }
-  $("custom_width").readOnly = !custom;
-  $("custom_height").readOnly = !custom;
   updateDeviceUI();
   if ($("crop_enabled").checked) resetCropRect();
 }
@@ -308,7 +332,15 @@ $("download_image").onclick = () => apiDownload("/api/process");
 $("download_epub").onclick = () => apiDownload("/api/process/epub");
 $("preset").onchange = (e) => applyPreset(e.target.value);
 for (const id of sliderIds) $(id).addEventListener("input", updateOutputs);
-$("device").addEventListener("change", syncTemplateDimensions);
+
+function deviceOption(key, profile) {
+  const opt = new Option(profile.label, key);
+  if (profile.size?.length >= 2) {
+    opt.dataset.outWidth = String(profile.size[0]);
+    opt.dataset.outHeight = String(profile.size[1]);
+  }
+  return opt;
+}
 
 async function loadDefaults() {
   updateOutputs();
@@ -340,10 +372,11 @@ async function loadDefaults() {
     return status("Device list is empty on the server.", true);
   }
   sel.replaceChildren(
-    ...entries.map(([k, p]) => new Option(p.label, k)),
+    ...entries.map(([k, p]) => deviceOption(k, p)),
     new Option("Custom resolution", "custom")
   );
   sel.value = profiles.pw1_2 ? "pw1_2" : profiles.pw3 ? "pw3" : entries[0][0];
+  sel.onchange = syncTemplateDimensions;
   syncTemplateDimensions();
   status(authRequired ? "Enter your API token before Preview or Download." : "Ready.");
 }

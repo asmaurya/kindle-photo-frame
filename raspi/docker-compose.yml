@@ -9,4 +9,5 @@ services:
       KINDLE_PREP_TOKEN: ${KINDLE_PREP_TOKEN:-}
       KINDLE_PREP_MAX_UPLOAD_MB: ${KINDLE_PREP_MAX_UPLOAD_MB:-32}
       KINDLE_PREP_EPUB_FILE: ${KINDLE_PREP_EPUB_FILE:-/tmp/kindle-prep-latest.epub}
+      KINDLE_PREP_IMAGE_FILE: ${KINDLE_PREP_IMAGE_FILE:-/tmp/kindle-prep-latest.jpg}
     restart: unless-stopped

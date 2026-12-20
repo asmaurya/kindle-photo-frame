@@ -10,7 +10,7 @@ COPY raspi/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY tools/preprocess_images.py .
-COPY raspi/app.py raspi/options.py raspi/epub_cover.py raspi/epub_hold.py ./
+COPY raspi/app.py raspi/options.py raspi/epub_cover.py raspi/epub_hold.py raspi/image_hold.py ./
 COPY raspi/static ./static
 
 EXPOSE 8765

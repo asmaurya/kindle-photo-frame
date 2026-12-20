@@ -18,7 +18,7 @@ docker compose up -d --build
 
 Open `http://<pi-host>:8765/` on your LAN.
 
-After **Download cover EPUB**, the same file is kept at **`/epub/current`** (one slot, overwritten each time). On the Kindle, open the Kindle browser to e.g. `http://kindle-photo.home/epub/current` on your LAN to download it without a PC.
+**Generate JPEG** / **Generate cover EPUB** host one file each at **`/image/current`** and **`/epub/current`** (overwritten per generate). Click the links in the UI, or on a Kindle open e.g. `http://kindle-photo.home/epub/current` in the browser.
 
 ## Local dev (no Docker)
 

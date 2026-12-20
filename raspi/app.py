@@ -255,16 +255,22 @@ async def api_generate_epub(
     )
     epub_filename = f"{stem}-kindle-cover.epub"
     stash_latest_epub(epub_bytes, filename=epub_filename, title=epub_title)
-    return JSONResponse(
-        {
-            "ok": True,
-            "hosted": {
-                "path": "/epub/current",
-                "filename": epub_filename,
-                "title": epub_title,
-            },
-        }
-    )
+    body, media_type, suffix = image_to_bytes(processed, options)
+    image_filename = f"{stem}-kindle{suffix}"
+    stash_latest_image(body, filename=image_filename, media_type=media_type)
+    payload = preview_payload(original, processed)
+    payload["ok"] = True
+    payload["hosted"] = {
+        "path": "/epub/current",
+        "filename": epub_filename,
+        "title": epub_title,
+    }
+    payload["hosted_image"] = {
+        "path": "/image/current",
+        "filename": image_filename,
+        "media_type": media_type,
+    }
+    return JSONResponse(payload)
 
 
 @app.post("/api/process")

@@ -177,14 +177,18 @@ function layoutCropOverlay() {
   box.style.height = `${ch}px`;
   box.hidden = false;
   if (tools) {
-    const stageW = $("crop_stage").clientWidth;
-    let tx = m.ox + cx;
-    const ty = m.oy + cy + ch + 6;
-    const tw = tools.offsetWidth || 120;
-    if (tx + tw > stageW - 4) tx = Math.max(4, stageW - tw - 4);
-    tools.style.left = `${tx}px`;
-    tools.style.top = `${ty}px`;
     tools.hidden = false;
+    const placeTools = () => {
+      const stageW = $("crop_stage").clientWidth;
+      let tx = m.ox + cx;
+      const ty = m.oy + cy + ch + 4;
+      const tw = tools.offsetWidth || 72;
+      if (tx + tw > stageW - 2) tx = Math.max(2, stageW - tw - 2);
+      tools.style.left = `${tx}px`;
+      tools.style.top = `${ty}px`;
+    };
+    placeTools();
+    requestAnimationFrame(placeTools);
   }
 }
 
@@ -321,12 +325,37 @@ function loadLocalFile(file) {
   img.src = localObjectUrl;
 }
 
+function clampCropRect(x, y, w, h, nw, nh) {
+  w = Math.max(CROP_MIN_PX, Math.min(w, nw));
+  h = Math.max(CROP_MIN_PX, Math.min(h, nh));
+  if (w > nw || h > nh) {
+    const scale = Math.min(nw / w, nh / h);
+    w *= scale;
+    h *= scale;
+  }
+  x = Math.max(0, Math.min(x, nw - w));
+  y = Math.max(0, Math.min(y, nh - h));
+  return { x, y, w, h };
+}
+
 function setCropLandscape(landscape) {
+  if (cropLandscape === landscape) return;
   cropLandscape = landscape;
   for (const btn of document.querySelectorAll(".crop-orient")) {
     btn.classList.toggle("active", btn.dataset.landscape === (landscape ? "1" : "0"));
   }
-  if (cropModeOn()) resetCropRect(false);
+  if (!cropModeOn() || !cropPixels) return;
+  const img = $("source_preview");
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  const cx = cropPixels.x + cropPixels.w / 2;
+  const cy = cropPixels.y + cropPixels.h / 2;
+  let newW = cropPixels.h;
+  let newH = cropPixels.w;
+  let x = cx - newW / 2;
+  let y = cy - newH / 2;
+  cropPixels = clampCropRect(x, y, newW, newH, nw, nh);
+  layoutCropOverlay();
 }
 
 function startCropPointer(clientX, clientY, mode) {

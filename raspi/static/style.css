@@ -39,19 +39,23 @@ button:disabled { opacity:0.55; cursor:wait; }
   touch-action:none; pointer-events:auto; background:transparent;
 }
 .crop-tools {
-  position:absolute; z-index:6; display:flex; gap:6px; align-items:center;
-  padding:4px 6px; border-radius:8px; background:rgba(24,24,23,0.92);
+  position:absolute; z-index:6; display:flex; gap:3px; align-items:center;
+  padding:2px 4px; border-radius:6px; background:rgba(24,24,23,0.9);
   border:1px solid var(--line); pointer-events:auto;
 }
 .crop-tool {
-  width:32px; height:32px; padding:0; border-radius:6px; border:1px solid #56534d;
-  background:#373632; color:var(--ink); font-size:16px; line-height:1; cursor:pointer;
+  width:22px; height:22px; padding:0; border-radius:4px; border:1px solid #56534d;
+  background:#2e2d2a; font-size:11px; line-height:1; cursor:pointer;
   display:flex; align-items:center; justify-content:center;
 }
-.crop-tool.crop-orient.active { border-color:var(--accent); outline:1px solid var(--accent); }
-.crop-glyph { display:block; border:2px solid currentColor; border-radius:2px; }
-.crop-glyph-portrait { width:10px; height:14px; }
-.crop-glyph-landscape { width:14px; height:10px; }
+.crop-tool-portrait { color:#8ec8ff; }
+.crop-tool-portrait.active { background:#1a2a3d; border-color:#6eb5ff; }
+.crop-tool-landscape { color:#9aefb5; }
+.crop-tool-landscape.active { background:#1a3328; border-color:#5ecf8a; }
+.crop-tool-reset { color:#e7b65e; border-color:#6a5a38; background:#2a261c; }
+.crop-glyph { display:block; border:1.5px solid currentColor; border-radius:1px; }
+.crop-glyph-portrait { width:7px; height:10px; }
+.crop-glyph-landscape { width:10px; height:7px; }
 .crop-drag-surface {
   position:absolute; inset:0; cursor:grab;
 }

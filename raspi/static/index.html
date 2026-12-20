@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kindle Photo Prep (Pi)</title>
-  <link rel="stylesheet" href="/static/style.css?v=5">
+  <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <main>
@@ -72,9 +72,9 @@
               <div class="crop-corner crop-corner-sw" data-crop-mode="resize-sw" title="Resize"></div>
             </div>
             <div id="crop_tools" class="crop-tools" hidden>
-              <button type="button" class="crop-tool crop-orient active" id="crop_orient_portrait" data-landscape="0" title="Portrait" aria-label="Portrait crop"><span class="crop-glyph crop-glyph-portrait" aria-hidden="true"></span></button>
-              <button type="button" class="crop-tool crop-orient" id="crop_orient_landscape" data-landscape="1" title="Landscape" aria-label="Landscape crop"><span class="crop-glyph crop-glyph-landscape" aria-hidden="true"></span></button>
-              <button type="button" class="crop-tool" id="crop_reset" title="Reset frame" aria-label="Reset crop frame">↺</button>
+              <button type="button" class="crop-tool crop-orient crop-tool-portrait active" id="crop_orient_portrait" data-landscape="0" title="Portrait" aria-label="Portrait crop"><span class="crop-glyph crop-glyph-portrait" aria-hidden="true"></span></button>
+              <button type="button" class="crop-tool crop-orient crop-tool-landscape" id="crop_orient_landscape" data-landscape="1" title="Landscape" aria-label="Landscape crop"><span class="crop-glyph crop-glyph-landscape" aria-hidden="true"></span></button>
+              <button type="button" class="crop-tool crop-tool-reset" id="crop_reset" title="Reset frame" aria-label="Reset crop frame">↺</button>
             </div>
           </div>
         </figure>
@@ -88,6 +88,6 @@
     </section>
   </div>
 </main>
-<script src="/static/app.js?v=5"></script>
+<script src="/static/app.js?v=6"></script>
 </body>
 </html>

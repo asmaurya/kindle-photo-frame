@@ -494,8 +494,6 @@ async function refreshHostedLinks() {
     panel.hidden = !any;
     const kindleNote = $("hosted_kindle_short");
     if (kindleNote) kindleNote.hidden = !any;
-    const shortEpub = $("kindle_short_epub");
-    if (shortEpub) shortEpub.href = "/cover.epub";
   } catch (_) {
     panel.hidden = true;
   }
@@ -510,6 +508,10 @@ async function apiGenerateJpeg() {
     const form = new FormData();
     form.append("file", file);
     form.append("settings", JSON.stringify(values()));
+    form.append(
+      "title",
+      $("epub_title").value || file.name.replace(/\.\w+$/, "") || "Kindle Cover"
+    );
     const res = await fetch("/api/generate/jpeg", { method: "POST", body: form, headers: headers() });
     const body = await res.json();
     if (!res.ok) {

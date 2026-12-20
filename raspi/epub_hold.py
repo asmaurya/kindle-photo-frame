@@ -13,11 +13,12 @@ EPUB_HOLD_FILE = Path(os.environ.get("KINDLE_PREP_EPUB_FILE", "/tmp/kindle-prep-
 EPUB_META_FILE = EPUB_HOLD_FILE.with_name(f"{EPUB_HOLD_FILE.stem}.meta.json")
 
 
-def stash_latest_epub(data: bytes, *, filename: str, title: str) -> None:
+def stash_latest_epub(data: bytes, *, filename: str, title: str, slug: str) -> None:
     EPUB_HOLD_FILE.parent.mkdir(parents=True, exist_ok=True)
     meta = {
         "filename": filename,
         "title": title,
+        "slug": slug,
         "updated_at": datetime.now(UTC).isoformat(),
     }
     with _lock:

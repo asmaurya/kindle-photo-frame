@@ -499,6 +499,14 @@ async function refreshHostedLinks() {
   }
 }
 
+function appendOutputNaming(form) {
+  const customOn = $("custom_name_enabled")?.checked;
+  form.append("custom_name_enabled", customOn ? "1" : "0");
+  if (customOn) {
+    form.append("output_name", $("epub_title").value.trim());
+  }
+}
+
 async function apiGenerateJpeg() {
   const file = $("file").files[0];
   if (!file) return status("Choose a photo first.", true);
@@ -508,10 +516,7 @@ async function apiGenerateJpeg() {
     const form = new FormData();
     form.append("file", file);
     form.append("settings", JSON.stringify(values()));
-    form.append(
-      "title",
-      $("epub_title").value || file.name.replace(/\.\w+$/, "") || "Kindle Cover"
-    );
+    appendOutputNaming(form);
     const res = await fetch("/api/generate/jpeg", { method: "POST", body: form, headers: headers() });
     const body = await res.json();
     if (!res.ok) {
@@ -535,7 +540,7 @@ async function apiGenerateEpub() {
     const form = new FormData();
     form.append("file", file);
     form.append("settings", JSON.stringify(values()));
-    form.append("title", $("epub_title").value || file.name.replace(/\.\w+$/, "") || "Kindle Cover");
+    appendOutputNaming(form);
     const res = await fetch("/api/generate/epub", { method: "POST", body: form, headers: headers() });
     const body = await res.json();
     if (!res.ok) {

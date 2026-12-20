@@ -18,7 +18,7 @@ docker compose up -d --build
 
 Open `http://<pi-host>:8765/` on your LAN.
 
-**Generate JPEG** / **Generate cover EPUB** host one file each at **`/image/current`** and **`/epub/current`** (overwritten per generate). Click the links in the UI, or on a Kindle open e.g. `http://kindle-photo.home/epub/current` in the browser.
+**Generate JPEG** / **Generate cover EPUB** host one file each at **`/image/current`** and **`/epub/current`** (aliases **`/cover.jpg`**, **`/cover.epub`**). On the Kindle browser use the **same hostname** as on your PC (e.g. `http://kindle-photo.home/cover.epub`), or `http://<pi>:8765/cover.epub` — not the bare Pi IP on port 80 (nginx may show another app and `{"detail":"Not Found"}`). Check the prep app with `http://<pi>:8765/api/health`.
 
 ## Local dev (no Docker)
 

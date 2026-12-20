@@ -101,20 +101,44 @@ $("preset").onchange = (e) => applyPreset(e.target.value);
 for (const id of sliderIds) $(id).addEventListener("input", updateOutputs);
 $("device").addEventListener("change", updateDeviceUI);
 
-(async () => {
+async function loadDefaults() {
   updateOutputs();
-  const res = await fetch("/api/defaults");
-  const d = await res.json();
-  presets = d.presets;
-  window.deviceProfiles = d.device_profiles;
-  authRequired = d.auth_required;
+  const res = await fetch("/api/defaults", { headers: headers(), cache: "no-store" });
+  let d;
+  try {
+    d = await res.json();
+  } catch (_) {
+    return status("Could not load device list (bad response).", true);
+  }
+  if (!res.ok) {
+    $("token_box").hidden = false;
+    const hint =
+      res.status === 401
+        ? "Enter API token above, then click Reload settings."
+        : d.detail || "Could not load device list.";
+    return status(hint, true);
+  }
+  presets = d.presets || {};
+  window.deviceProfiles = d.device_profiles || {};
+  authRequired = Boolean(d.auth_required);
   $("token_box").hidden = !authRequired;
   applyPreset("medium");
   const sel = $("device");
+  const profiles = d.device_profiles || {};
+  const entries = Object.entries(profiles);
+  if (!entries.length) {
+    sel.replaceChildren(new Option("No devices — check server logs", ""));
+    return status("Device list is empty on the server.", true);
+  }
   sel.replaceChildren(
-    ...Object.entries(d.device_profiles).map(([k, p]) => new Option(p.label, k)),
+    ...entries.map(([k, p]) => new Option(p.label, k)),
     new Option("Custom resolution", "custom")
   );
-  sel.value = "pw3";
+  sel.value = profiles.pw3 ? "pw3" : entries[0][0];
   updateDeviceUI();
-})();
+  status(authRequired ? "Enter your API token before Preview or Download." : "Ready.");
+}
+
+$("reload_defaults")?.addEventListener("click", () => loadDefaults());
+
+loadDefaults();

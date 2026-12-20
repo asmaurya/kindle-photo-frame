@@ -110,7 +110,8 @@ def image_to_bytes(image: Image.Image, options: dict) -> tuple[bytes, str, str]:
 
 
 @app.get("/api/defaults")
-def api_defaults(_: AuthDep) -> JSONResponse:
+def api_defaults() -> JSONResponse:
+    """Public metadata (device list); uploads still require token when configured."""
     return JSONResponse(
         {
             "presets": preprocess_images.TONE_PRESETS,

@@ -21,14 +21,14 @@ slideshow:
    JPEG and hosts it at `http://<laptop-ip>:8765/image/current` (also available as
    `/cover.jpg`).
 3. **Kindle — download it:** with the Kindle on the same Wi-Fi, open KOReader →
-   **Tools → More tools → Photo Frame → Download image now**. The first time, tap
+   **Tools → Image Downloader → Download image now**. The first time, tap
    **Set image URL** and enter `http://<laptop-ip>:8765/image/current`. The JPEG is
    saved into `/mnt/us/pics` (or the folder chosen in that menu).
 4. **Kindle — start the slideshow:** open **Tools → Photo frame** and make sure
    **Photo folder** points at the same folder (`/mnt/us/pics`), then tap
    **Start photo frame and sleep now**.
 
-Tip: bind **Photo Frame: download image** to a gesture in
+Tip: bind **Image Downloader: download image** to a gesture in
 **Taps and gestures → Gesture manager → General** so refreshing the image is one
 swipe/tap instead of a menu dive.
 
@@ -69,16 +69,17 @@ From [GitHub Releases](https://github.com/kuslota/kindle-photo-frame/releases), 
 Kindle drive/koreader/plugins/photo_frame.koplugin
 ```
 
-### Optional: downloader plugin (`photo-frame.koplugin`)
+### Optional: downloader plugin (`image-downloader.koplugin`)
 
-This repo also includes `photo-frame.koplugin/` — a small companion plugin that
-adds **Tools → More tools → Photo Frame** with *Set image URL*, *Download image
-now*, *Choose save folder* and *Set filename*. It lets the Kindle pull the JPEG
-hosted by the `raspi/` web app directly over the LAN, no USB copy needed.
+This repo also includes `image-downloader.koplugin/` — a small companion plugin
+that adds **Tools → Image Downloader** directly in the Tools menu, with
+*Set image URL*, *Download image now*, *Choose save folder* and *Set filename*.
+It lets the Kindle pull the JPEG hosted by the `raspi/` web app directly over
+the LAN, no USB copy needed.
 
-Copy `photo-frame.koplugin` next to `photo_frame.koplugin` under
+Copy `image-downloader.koplugin` next to `photo_frame.koplugin` under
 `koreader/plugins/` and restart KOReader. See
-[photo-frame.koplugin/README.md](photo-frame.koplugin/README.md).
+[image-downloader.koplugin/README.md](image-downloader.koplugin/README.md).
 
 ## Add photos
 
@@ -156,7 +157,7 @@ The frame is optional and lets you remove the Kindle when you want to read.
 - [Development, CLI use, testing, and release builds](docs/development.md)
 - [Advanced preprocessing controls and device resolutions](docs/preprocessing.md)
 - [Plugin architecture, logs, and compatibility](photo_frame.koplugin/README.md)
-- [Downloader plugin (photo-frame.koplugin)](photo-frame.koplugin/README.md)
+- [Downloader plugin (image-downloader.koplugin)](image-downloader.koplugin/README.md)
 - [Design and Kindle bench tests](notes/design.md)
 - [First release and publication guide](docs/releasing.md)
 - [Contributing](CONTRIBUTING.md)

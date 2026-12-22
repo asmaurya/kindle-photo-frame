@@ -1,17 +1,19 @@
 --[[--
-Photo Frame plugin for KOReader
+Image Downloader plugin for KOReader
 
-Adds a "Photo Frame" menu (Tools -> More tools) and a Dispatcher action that
+Adds an "Image Downloader" menu (Tools) and a Dispatcher action that
 downloads the image at a configured URL into a chosen folder using curl, so
 it can be picked up by the sleep screen wallpaper feature
-(Screen -> Sleep screen -> Wallpaper -> Custom images).
+(Screen -> Sleep screen -> Wallpaper -> Custom images) or by the Photo frame
+photo-rotation plugin.
 
-Settings are stored in G_reader_settings:
+Settings are stored in G_reader_settings (keys kept as photoframe_* for
+compatibility with existing installs):
   photoframe_url       - image URL
   photoframe_folder    - destination folder (default /mnt/us/pics)
   photoframe_filename  - optional fixed filename (blank = server/URL name)
 
-@module koplugin.photoframe
+@module koplugin.imagedownloader
 --]]--
 
 local Dispatcher = require("dispatcher")
@@ -44,7 +46,7 @@ local function readSetting(key, default)
 end
 
 local PhotoFrame = WidgetContainer:extend{
-    name = "photoframe",
+    name = "imagedownloader",
     is_doc_only = false,
 }
 
@@ -57,7 +59,7 @@ function PhotoFrame:onDispatcherRegisterActions()
     Dispatcher:registerAction("photoframe_download", {
         category = "none",
         event = "PhotoFrameDownload",
-        title = _("Photo Frame: download image"),
+        title = _("Image Downloader: download image"),
         general = true,
     })
 end
@@ -70,7 +72,7 @@ function PhotoFrame:downloadImage()
     local url = trim(G_reader_settings:readSetting("photoframe_url"))
     if url == "" then
         UIManager:show(InfoMessage:new{
-            text = _("No image URL set.\nUse Tools -> More tools -> Photo Frame -> Set image URL."),
+            text = _("No image URL set.\nUse Tools -> Image Downloader -> Set image URL."),
             timeout = 4,
         })
         return
@@ -199,9 +201,9 @@ function PhotoFrame:setFilename()
 end
 
 function PhotoFrame:addToMainMenu(menu_items)
-    menu_items.photoframe = {
-        text = _("Photo Frame"),
-        sorting_hint = "more_tools",
+    menu_items.image_downloader = {
+        text = _("Image Downloader"),
+        sorting_hint = "tools",
         sub_item_table = {
             {
                 text = _("Download image now"),

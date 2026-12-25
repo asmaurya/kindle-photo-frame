@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 jobs:
+  # Photo Prep desktop build (optional). Only Windows is built here: GitHub-hosted
+  # macOS runners are not being allocated for this fork (the job stays queued for
+  # 15 minutes and is cancelled), so a macOS entry would block every release.
+  # Build the macOS app locally with packaging/KindlePhotoPrep.spec, or add a
+  # macos entry to this matrix on a repository where macOS runners are available.
   prep:
     timeout-minutes: 30
     strategy:
@@ -15,9 +20,6 @@ jobs:
           - os: windows-2022
             architecture: x64
             artifact: Kindle-Photo-Prep-Windows-x64
-          - os: macos-15
-            architecture: arm64
-            artifact: Kindle-Photo-Prep-macOS-Apple-Silicon
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -33,12 +35,8 @@ jobs:
       - name: Verify frozen application
         run: python tools/smoke_packaged.py
       - name: Archive Windows folder
-        if: runner.os == 'Windows'
         shell: pwsh
         run: Compress-Archive -Path 'dist/Kindle Photo Prep' -DestinationPath 'dist/${{ matrix.artifact }}.zip'
-      - name: Archive macOS bundle (preserve symlinks)
-        if: runner.os == 'macOS'
-        run: ditto -c -k --sequesterRsrc --keepParent 'dist/Kindle Photo Prep.app' 'dist/${{ matrix.artifact }}.zip'
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
@@ -75,9 +73,9 @@ jobs:
           path: app/dist/kindle-photo-frame-install.zip
           if-no-files-found: error
   release:
-    # Run whenever the app and plugin builds succeeded, even if an optional
-    # Photo Prep build failed or was cancelled (a macOS runner can stay queued
-    # or be cancelled; the release must still be published with what we have).
+    # Run whenever the app and plugin builds succeeded, even if the optional
+    # Photo Prep build failed (the release must still be published with what
+    # we have).
     if: ${{ always() && startsWith(github.ref, 'refs/tags/v') }}
     needs: [prep, plugin, app]
     runs-on: ubuntu-latest

@@ -22,8 +22,11 @@ carries:
 | --- | --- |
 | `kindle-photo-frame-install.zip` | The standalone Kindle Photo Frame app — extract at `/mnt/us/` on the Kindle |
 | `Kindle-Photo-Frame-Plugin.zip` | The KOReader Photo frame plugin (`photo_frame.koplugin`) |
-| `Kindle-Photo-Prep-Windows-x64.zip`, `Kindle-Photo-Prep-macOS-Apple-Silicon.zip` | Optional desktop Photo Prep app for preparing photos |
+| `Kindle-Photo-Prep-Windows-x64.zip` | Optional desktop Photo Prep app for preparing photos |
 | `SHA256SUMS.txt` | Checksums of the archives |
+
+The macOS Photo Prep app is not built in CI (GitHub-hosted macOS runners are not allocated for
+this fork); build it locally from `packaging/KindlePhotoPrep.spec` if you need it.
 
 Pushing a `v*` tag builds all of these in CI (`.github/workflows/release.yml`) and publishes the
 release with the notes from `release-notes/<tag>.md`.

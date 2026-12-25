@@ -500,9 +500,22 @@ func (a *App) handleMenuTap(tap input.Tap) (start, exit bool) {
 			a.logf("download: %v", err)
 		}
 	case wExit:
+		a.showExitNotice()
 		return false, true
 	}
 	return false, false
+}
+
+// showExitNotice draws the black "Returning to Kindle UI" box before the app
+// exits, so the screen explains what is happening while Amazon's UI restarts.
+func (a *App) showExitNotice() {
+	w, h := a.screen.Size()
+	c := display.NewCanvas(w, h)
+	buildExitNotice(w, h).Draw(c)
+	if err := a.screen.Show(c.Img, true); err != nil {
+		a.logf("exit notice draw failed: %v", err)
+	}
+	a.logf("exit notice shown; returning to Kindle UI")
 }
 
 // ---- Settings edits from the Kindle menu ----

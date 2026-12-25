@@ -75,7 +75,10 @@ jobs:
           path: app/dist/kindle-photo-frame-install.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Run whenever the app and plugin builds succeeded, even if an optional
+    # Photo Prep build failed or was cancelled (a macOS runner can stay queued
+    # or be cancelled; the release must still be published with what we have).
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') }}
     needs: [prep, plugin, app]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -85,6 +88,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check required builds succeeded
+        env:
+          APP_RESULT: ${{ needs.app.result }}
+          PLUGIN_RESULT: ${{ needs.plugin.result }}
+          PREP_RESULT: ${{ needs.prep.result }}
+        run: |
+          echo "app=${APP_RESULT} plugin=${PLUGIN_RESULT} prep=${PREP_RESULT}"
+          if [ "${APP_RESULT}" != "success" ] || [ "${PLUGIN_RESULT}" != "success" ]; then
+            echo "The app or plugin build failed; not publishing the release."
+            exit 1
+          fi
+          if [ "${PREP_RESULT}" != "success" ]; then
+            echo "::warning::Photo Prep builds incomplete (${PREP_RESULT}); releasing without them."
+          fi
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:

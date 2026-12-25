@@ -441,6 +441,7 @@ func (a *App) buildCurrentMenu() menuLayout {
 		StartTimeEnabled: st.StartTimeEnabled,
 		StartTime:        st.StartTime,
 		Status:           status,
+		Summary:          scheduleSummary(st),
 		Wifi:             int(a.wifiView.Load()),
 	}
 	a.mu.Unlock()
@@ -580,16 +581,18 @@ func (a *App) adjustStartHour(delta int) {
 	a.logf("menu: start time -> %s", st.StartTime)
 }
 
-// adjustStartMinute changes the start time's minutes by delta, wrapping
-// within the hour (the hour stays as it is).
+// adjustStartMinute changes the start time's minutes by delta. Like a clock it
+// carries into the hour (08:55 + 5 → 09:00) and wraps around midnight (00:00 − 5
+// → 23:55), so every HH:MM the steppers can produce is a valid time.
 func (a *App) adjustStartMinute(delta int) {
 	st := a.snapshot()
 	h, m, ok := settings.ParseStartTime(st.StartTime)
 	if !ok {
 		h, m = 8, 0
 	}
-	m = ((m+delta)%60 + 60) % 60
-	st.StartTime = settings.FormatStartTime(h, m)
+	const day = 24 * 60
+	total := ((h*60+m+delta)%day + day) % day
+	st.StartTime = settings.FormatStartTime(total/60, total%60)
 	if err := a.saveSettings(st); err != nil {
 		a.setMessage("Could not save settings: " + err.Error())
 		return
@@ -632,6 +635,7 @@ func (a *App) Status() webui.Status {
 		Wifi:         wifi,
 		Address:      addr,
 		Message:      a.message,
+		Summary:      scheduleSummary(a.st),
 	}
 }
 

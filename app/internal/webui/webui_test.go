@@ -84,6 +84,7 @@ func TestStatusJSON(t *testing.T) {
 		TimeZone:     "Asia/Kolkata",
 		IP:           "192.168.1.50",
 		Address:      "http://192.168.1.50:8080",
+		Summary:      "Photos will be shuffled every 15 min, counting from when the screensaver starts.",
 	}}
 	f.status.Settings = settings.Defaults()
 	srv := newTest(f)
@@ -95,6 +96,9 @@ func TestStatusJSON(t *testing.T) {
 	}
 	if body["photo_count"].(float64) != 14 || body["address"] != "http://192.168.1.50:8080" {
 		t.Fatalf("body = %v", body)
+	}
+	if body["summary"] != "Photos will be shuffled every 15 min, counting from when the screensaver starts." {
+		t.Fatalf("summary missing from status: %v", body["summary"])
 	}
 	ws, ok := body["warnings"].([]any)
 	if !ok || len(ws) != 0 {
@@ -126,6 +130,7 @@ func TestIndexPage(t *testing.T) {
 		"Kindle Photo Frame", "Start screensaver and sleep", "Reshuffle photos", "Download now",
 		"1 h = 60 min", "3 h = 180", "6 h = 360", "12 h = 720", "18 h = 1080", "24 h = 1440",
 		"/api/settings", "/api/start", "/api/reshuffle", "/api/download", "/api/status",
+		"st-summary", ">Schedule<", "s.summary",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("page missing %q", want)

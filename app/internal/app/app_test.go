@@ -237,24 +237,47 @@ func TestToggleStartTimeAndAdjust(t *testing.T) {
 	if got := e.app.snapshot().StartTime; got != "09:00" {
 		t.Fatalf("after -5 min: %q", got)
 	}
-	// Minutes wrap within the hour without changing it.
+	// Minutes carry into the hour like a clock (09:00 − 5 min → 08:55), so the
+	// hour and minute boxes never show a contradictory combination.
 	e.app.adjustStartMinute(-5)
-	if got := e.app.snapshot().StartTime; got != "09:55" {
-		t.Fatalf("minute wrap backwards: %q", got)
+	if got := e.app.snapshot().StartTime; got != "08:55" {
+		t.Fatalf("minute borrow from the hour: %q, want 08:55", got)
 	}
 	e.app.adjustStartMinute(10)
 	if got := e.app.snapshot().StartTime; got != "09:05" {
-		t.Fatalf("minute wrap forwards: %q", got)
+		t.Fatalf("minute carry: %q, want 09:05", got)
+	}
+	// 09:55 +5 → 10:00 (carry), 10:00 −5 → 09:55 (borrow).
+	e.app.adjustStartMinute(50) // 09:55
+	if got := e.app.snapshot().StartTime; got != "09:55" {
+		t.Fatalf("set to 09:55: %q", got)
+	}
+	e.app.adjustStartMinute(5)
+	if got := e.app.snapshot().StartTime; got != "10:00" {
+		t.Fatalf("carry over the hour: %q, want 10:00", got)
+	}
+	e.app.adjustStartMinute(-5)
+	if got := e.app.snapshot().StartTime; got != "09:55" {
+		t.Fatalf("borrow from the hour: %q, want 09:55", got)
 	}
 	// Hours wrap around midnight, keeping minutes.
-	e.app.adjustStartMinute(-5) // 09:00
-	e.app.adjustStartHour(-10)  // 23:00
+	e.app.adjustStartMinute(5) // 10:00
+	e.app.adjustStartHour(-11) // 23:00
 	if got := e.app.snapshot().StartTime; got != "23:00" {
 		t.Fatalf("hour wrap backwards: %q", got)
 	}
 	e.app.adjustStartHour(1)
 	if got := e.app.snapshot().StartTime; got != "00:00" {
 		t.Fatalf("hour wrap to midnight: %q", got)
+	}
+	// Minute stepping wraps around midnight too: 00:00 − 5 min → 23:55, +5 → 00:00.
+	e.app.adjustStartMinute(-5)
+	if got := e.app.snapshot().StartTime; got != "23:55" {
+		t.Fatalf("minute wrap backwards over midnight: %q, want 23:55", got)
+	}
+	e.app.adjustStartMinute(5)
+	if got := e.app.snapshot().StartTime; got != "00:00" {
+		t.Fatalf("minute wrap forwards over midnight: %q, want 00:00", got)
 	}
 	// The change is saved to the settings file.
 	saved, _ := settings.Load(filepath.Join(e.home, "settings.json"), 24)

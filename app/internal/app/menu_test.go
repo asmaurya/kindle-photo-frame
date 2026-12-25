@@ -1,8 +1,12 @@
 package app
 
 import (
+	"fmt"
 	"image"
+	"strings"
 	"testing"
+
+	"kindle-photo-frame/internal/settings"
 )
 
 var screenSizes = []struct {
@@ -15,6 +19,8 @@ var screenSizes = []struct {
 }
 
 func fullModel(w, h int, startOn bool) menuModel {
+	st := settings.Defaults()
+	st.StartTimeEnabled = startOn
 	return menuModel{
 		Width:            w,
 		Height:           h,
@@ -27,6 +33,7 @@ func fullModel(w, h int, startOn bool) menuModel {
 		StartTimeEnabled: startOn,
 		StartTime:        "08:00",
 		Status:           "Downloaded: beach-kindle.jpg",
+		Summary:          scheduleSummary(st),
 	}
 }
 
@@ -189,12 +196,139 @@ func TestMenuHitTesting(t *testing.T) {
 		l := buildMenu(fullModel(sc.w, sc.h, true), sc.w, sc.h)
 		for _, b := range l.Buttons() {
 			c := b.Rect.Min.Add(b.Rect.Max).Div(2)
-			if got := l.Hit(c); got != b.ID {
+			got := l.Hit(c)
+			if b.Disabled {
+				if got != wNone {
+					t.Errorf("%s: disabled button %q is still tappable (hits %d)", sc.name, b.Text, got)
+				}
+				continue
+			}
+			if got != b.ID {
 				t.Errorf("%s: centre of %q hits %d, want %d", sc.name, b.Text, got, b.ID)
 			}
 		}
 		if got := l.Hit(image.Pt(2, 2)); got != wNone {
 			t.Errorf("%s: corner hits %d, want wNone", sc.name, got)
+		}
+	}
+}
+
+func findButton(t *testing.T, l menuLayout, id widgetID) menuItem {
+	t.Helper()
+	for _, b := range l.Buttons() {
+		if b.ID == id {
+			return b
+		}
+	}
+	t.Fatalf("button %d missing", id)
+	return menuItem{}
+}
+
+// Duration steppers must never allow contradictory combinations: the limit
+// steppers are disabled so the value stays within 5 min .. 24 h.
+func TestDurationStepperLimits(t *testing.T) {
+	for _, sc := range screenSizes {
+		cases := []struct {
+			interval int
+			disabled []widgetID
+			enabled  []widgetID
+		}{
+			{5, []widgetID{wHoursDown, wMinutesDown}, []widgetID{wHoursUp, wMinutesUp}},
+			{15, []widgetID{wHoursDown}, []widgetID{wHoursUp, wMinutesDown, wMinutesUp}},
+			{60, []widgetID{}, []widgetID{wHoursDown, wHoursUp, wMinutesDown, wMinutesUp}},
+			{1440, []widgetID{wHoursUp, wMinutesUp}, []widgetID{wHoursDown, wMinutesDown}},
+			{1435, []widgetID{}, []widgetID{wHoursUp, wMinutesUp, wMinutesDown, wHoursDown}},
+			{6, []widgetID{wHoursDown}, []widgetID{wMinutesDown, wMinutesUp, wHoursUp}},
+		}
+		for _, c := range cases {
+			m := fullModel(sc.w, sc.h, false)
+			m.IntervalMinutes = c.interval
+			l := buildMenu(m, sc.w, sc.h)
+			for _, id := range c.disabled {
+				if b := findButton(t, l, id); !b.Disabled {
+					t.Errorf("%s interval %d: button %d should be disabled", sc.name, c.interval, id)
+				}
+			}
+			for _, id := range c.enabled {
+				if b := findButton(t, l, id); b.Disabled {
+					t.Errorf("%s interval %d: button %d should be enabled", sc.name, c.interval, id)
+				}
+			}
+			// The displayed hours and minutes always add up to the total.
+			var h, mins = -1, -1
+			for _, it := range l.Items {
+				if it.Style != styleValue {
+					continue
+				}
+				if strings.HasSuffix(it.Text, " h") {
+					fmt.Sscanf(it.Text, "%d h", &h)
+				} else if strings.HasSuffix(it.Text, " min") {
+					fmt.Sscanf(it.Text, "%d min", &mins)
+				}
+			}
+			if h*60+mins != c.interval {
+				t.Errorf("%s interval %d: display shows %d h %d min", sc.name, c.interval, h, mins)
+			}
+			if h < 0 || h > 24 || mins < 0 || mins > 55 || (h == 24 && mins != 0) {
+				t.Errorf("%s interval %d: display shows impossible %d h %d min", sc.name, c.interval, h, mins)
+			}
+		}
+	}
+}
+
+func TestLightStepperLimits(t *testing.T) {
+	for _, sc := range screenSizes {
+		m := fullModel(sc.w, sc.h, false)
+		m.LightLevel = 0
+		l := buildMenu(m, sc.w, sc.h)
+		if !findButton(t, l, wLightDown).Disabled || findButton(t, l, wLightUp).Disabled {
+			t.Fatalf("%s: light at 0: minus must be disabled, plus enabled", sc.name)
+		}
+		m.LightLevel = m.LightMax
+		l = buildMenu(m, sc.w, sc.h)
+		if findButton(t, l, wLightDown).Disabled || !findButton(t, l, wLightUp).Disabled {
+			t.Fatalf("%s: light at max: plus must be disabled, minus enabled", sc.name)
+		}
+		m.LightLevel = 12
+		l = buildMenu(m, sc.w, sc.h)
+		if findButton(t, l, wLightDown).Disabled || findButton(t, l, wLightUp).Disabled {
+			t.Fatalf("%s: light mid-range: both steppers must be enabled", sc.name)
+		}
+	}
+}
+
+// layoutText joins the menu's text items with single spaces so wrapped summary
+// sentences can be matched as a whole.
+func layoutText(l menuLayout) string {
+	var parts []string
+	for _, it := range l.Items {
+		if it.Style == styleText || it.Style == styleValue {
+			parts = append(parts, it.Text)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+func TestMenuShowsScheduleSummary(t *testing.T) {
+	for _, sc := range screenSizes {
+		on := fullModel(sc.w, sc.h, true)
+		on.Summary = "Photos will be shuffled every 15 min, starting at 08:00."
+		l := buildMenu(on, sc.w, sc.h)
+		if !strings.Contains(layoutText(l), "Photos will be shuffled every 15 min, starting at 08:00.") {
+			t.Errorf("%s: summary line missing from menu", sc.name)
+		}
+		off := fullModel(sc.w, sc.h, false)
+		off.Summary = "Photos will be shuffled every 3 h, counting from when the screensaver starts."
+		l = buildMenu(off, sc.w, sc.h)
+		if !strings.Contains(layoutText(l), "Photos will be shuffled every 3 h, counting from when the screensaver starts.") {
+			t.Errorf("%s: summary line missing from menu:\n%s", sc.name, layoutText(l))
+		}
+		// A built menu with the summary still fits the screen.
+		screen := image.Rect(0, 0, sc.w, sc.h)
+		for _, it := range l.Items {
+			if !it.Rect.In(screen) {
+				t.Fatalf("%s: %q outside screen with summary", sc.name, it.Text)
+			}
 		}
 	}
 }

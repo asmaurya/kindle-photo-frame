@@ -24,6 +24,7 @@ type Status struct {
 	Wifi         string            `json:"wifi"`
 	Address      string            `json:"address"`
 	Message      string            `json:"message"`
+	Summary      string            `json:"summary"`
 }
 
 // Controller is what the web page acts on. The app implements it.
@@ -149,6 +150,7 @@ const pageHTML = `<!doctype html>
     <dt>Photos in folder</dt><dd id="st-count">–</dd>
     <dt>Address</dt><dd id="st-address">–</dd>
     <dt>Wi-Fi</dt><dd id="st-wifi">–</dd>
+    <dt>Schedule</dt><dd id="st-summary">–</dd>
     <dt>Time zone</dt><dd id="st-tz">–</dd>
     <dt>Screensaver</dt><dd id="st-running">–</dd>
     <dt>Last photo</dt><dd id="st-photo">–</dd>
@@ -212,6 +214,7 @@ function render(s, fillForm) {
   $('st-count').textContent = s.photo_count + ' in ' + s.settings.folder;
   $('st-address').textContent = s.address || 'Wi-Fi is not connected';
   $('st-wifi').textContent = fmt(s.wifi);
+  $('st-summary').textContent = fmt(s.summary);
   $('st-tz').textContent = s.time_zone || 'unknown';
   $('st-running').textContent = s.running ? 'running' : 'not running (Kindle awake)';
   $('st-photo').textContent = fmt(s.last_photo);

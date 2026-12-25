@@ -50,7 +50,8 @@ type menuItem struct {
 	Size       int
 	Style      itemStyle
 	AlignRight bool
-	Level      int // Wi-Fi indicator level for styleWifiIcon
+	Level      int  // Wi-Fi indicator level for styleWifiIcon
+	Disabled   bool // drawn greyed out and not tappable (value is at its limit)
 }
 
 // menuModel is everything the menu shows, with no hardware access.
@@ -65,7 +66,8 @@ type menuModel struct {
 	StartTimeEnabled bool
 	StartTime        string
 	Status           string
-	Wifi             int // wifiOff / wifiReconnecting / wifiConnected
+	Summary          string // one-line schedule description
+	Wifi             int    // wifiOff / wifiReconnecting / wifiConnected
 }
 
 // menuLayout is the placed menu, in screen pixels.
@@ -127,6 +129,13 @@ func buttonItem(id widgetID, r image.Rectangle, text string, size int, style ite
 	return menuItem{ID: id, Rect: r, Text: text, Size: size, Style: style}
 }
 
+// disabledItem marks a button as disabled so it is greyed out and cannot be
+// tapped (used when a stepper is already at its limit).
+func disabledItem(it menuItem, d bool) menuItem {
+	it.Disabled = d
+	return it
+}
+
 // buildMenu lays the whole menu out for a w×h screen. It is pure so it can be
 // tested on the host for every screen size.
 func buildMenu(m menuModel, w, h int) menuLayout {
@@ -184,11 +193,19 @@ func buildMenu(m menuModel, w, h int) menuLayout {
 	xPlus := right - btnW
 	xVal := xPlus - valW
 	xMinus := xVal - btnW
+	// Steppers grey out and ignore taps at their limits, so the hours and
+	// minutes boxes can never show a combination outside 5 min .. 24 h.
+	total := m.IntervalMinutes
+	if total < 0 {
+		total = 0
+	}
+	durHours := total / 60
+	durMins := total % 60
 	l.Items = append(l.Items,
-		buttonItem(wLightDown, image.Rect(xMinus, y, xMinus+btnW, y+rowH), stepperGlyphMinus, sz(28), styleOutline),
+		disabledItem(buttonItem(wLightDown, image.Rect(xMinus, y, xMinus+btnW, y+rowH), stepperGlyphMinus, sz(28), styleOutline), m.LightLevel <= 0),
 		menuItem{ID: wNone, Rect: image.Rect(xVal, y, xVal+valW, y+rowH),
 			Text: fmt.Sprintf("%d / %d", m.LightLevel, m.LightMax), Size: sz(21), Style: styleValue},
-		buttonItem(wLightUp, image.Rect(xPlus, y, xPlus+btnW, y+rowH), stepperGlyphPlus, sz(28), styleOutline),
+		disabledItem(buttonItem(wLightUp, image.Rect(xPlus, y, xPlus+btnW, y+rowH), stepperGlyphPlus, sz(28), styleOutline), m.LightLevel >= m.LightMax),
 	)
 	y += rowH + sz(6)
 
@@ -197,15 +214,15 @@ func buildMenu(m menuModel, w, h int) menuLayout {
 	y += sz(29)
 	hx := left
 	l.Items = append(l.Items,
-		buttonItem(wHoursDown, image.Rect(hx, y, hx+btnW, y+rowH), stepperGlyphMinus, sz(28), styleOutline),
-		menuItem{ID: wNone, Rect: image.Rect(hx+btnW, y, hx+btnW+valW, y+rowH), Text: fmt.Sprintf("%d h", m.IntervalMinutes/60), Size: sz(23), Style: styleValue},
-		buttonItem(wHoursUp, image.Rect(hx+btnW+valW, y, hx+btnW+valW+btnW, y+rowH), stepperGlyphPlus, sz(28), styleOutline),
+		disabledItem(buttonItem(wHoursDown, image.Rect(hx, y, hx+btnW, y+rowH), stepperGlyphMinus, sz(28), styleOutline), durHours == 0),
+		menuItem{ID: wNone, Rect: image.Rect(hx+btnW, y, hx+btnW+valW, y+rowH), Text: fmt.Sprintf("%d h", durHours), Size: sz(23), Style: styleValue},
+		disabledItem(buttonItem(wHoursUp, image.Rect(hx+btnW+valW, y, hx+btnW+valW+btnW, y+rowH), stepperGlyphPlus, sz(28), styleOutline), total >= 24*60),
 	)
 	mx := left + sz(300)
 	l.Items = append(l.Items,
-		buttonItem(wMinutesDown, image.Rect(mx, y, mx+btnW, y+rowH), stepperGlyphMinus, sz(28), styleOutline),
-		menuItem{ID: wNone, Rect: image.Rect(mx+btnW, y, mx+btnW+minValW, y+rowH), Text: fmt.Sprintf("%d min", m.IntervalMinutes%60), Size: sz(23), Style: styleValue},
-		buttonItem(wMinutesUp, image.Rect(mx+btnW+minValW, y, mx+btnW+minValW+btnW, y+rowH), stepperGlyphPlus, sz(28), styleOutline),
+		disabledItem(buttonItem(wMinutesDown, image.Rect(mx, y, mx+btnW, y+rowH), stepperGlyphMinus, sz(28), styleOutline), total <= 5),
+		menuItem{ID: wNone, Rect: image.Rect(mx+btnW, y, mx+btnW+minValW, y+rowH), Text: fmt.Sprintf("%d min", durMins), Size: sz(23), Style: styleValue},
+		disabledItem(buttonItem(wMinutesUp, image.Rect(mx+btnW+minValW, y, mx+btnW+minValW+btnW, y+rowH), stepperGlyphPlus, sz(28), styleOutline), total >= 24*60),
 	)
 	y += rowH + sz(4)
 
@@ -242,6 +259,16 @@ func buildMenu(m menuModel, w, h int) menuLayout {
 		y += rowH + sz(8)
 	}
 	y += sz(4)
+
+	// Plain-language summary of what the screensaver will do with the current
+	// settings; it is rebuilt from the settings on every redraw.
+	if m.Summary != "" {
+		for _, ln := range wrapForWidth(m.Summary, contentW, sz(21)) {
+			l.Items = append(l.Items, textItem(left, y, contentW, ln, sz(21)))
+			y += sz(27)
+		}
+		y += sz(4)
+	}
 
 	// Primary button: the only control that starts the screensaver.
 	l.Items = append(l.Items, buttonItem(wStart, image.Rect(left, y, right, y+sz(72)),
@@ -298,10 +325,11 @@ func (l menuLayout) Buttons() []menuItem {
 	return out
 }
 
-// Hit returns the tappable button under p, or wNone.
+// Hit returns the tappable button under p, or wNone. Disabled buttons (at
+// their value limit) are not tappable.
 func (l menuLayout) Hit(p image.Point) widgetID {
 	for _, it := range l.Buttons() {
-		if p.In(it.Rect) {
+		if !it.Disabled && p.In(it.Rect) {
 			return it.ID
 		}
 	}
@@ -316,9 +344,13 @@ func (l menuLayout) Draw(c *display.Canvas) {
 			c.FillRect(it.Rect, display.Black)
 			c.TextCentered(it.Rect, fitText(c, it.Text, it.Size, it.Rect.Dx()-16), it.Size, display.White)
 		case styleOutline, styleValue:
+			ink := display.Black
+			if it.Disabled {
+				ink = 0x88 // greyed out: this stepper is at its limit
+			}
 			c.FillRect(it.Rect, display.White)
-			c.FrameRect(it.Rect, display.Black, 3)
-			c.TextCentered(it.Rect, fitText(c, it.Text, it.Size, it.Rect.Dx()-12), it.Size, display.Black)
+			c.FrameRect(it.Rect, ink, 3)
+			c.TextCentered(it.Rect, fitText(c, it.Text, it.Size, it.Rect.Dx()-12), it.Size, ink)
 		case styleWifiIcon:
 			c.WifiIcon(it.Rect, it.Level)
 		default:

@@ -1,5 +1,7 @@
 # Kindle Photo Frame
 
+<img src="docs/icon.png" alt="Kindle Photo Frame library icon" width="170" align="right">
+
 A small standalone photo-frame / screensaver app for a jailbroken **Kindle Paperwhite
 (6th generation, PW2; 758×1024 screen) on firmware 5.12.2.2** — the device it was tested
 on. Screen geometry is read from the driver at run time and the interface scales with
@@ -148,8 +150,12 @@ Needs Go 1.26 or newer.
 This runs the host tests, builds the static 32-bit ARM binary
 (`CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7`, about 8 MB) into
 `kual/kindle-photo-frame/bin/kindle-photo-frame` and writes
-`dist/kindle-photo-frame-install.zip` (extract at `/mnt/us/`). The library scriptlets
-live in `kpm/`.
+`dist/kindle-photo-frame-install.zip` (extract at `/mnt/us/`). The library entry
+(scriptlet) lives in `kpm/`.
+
+The library cover icon (`docs/icon.png`, 938×1432 — the Kindle library cover size) is
+drawn by `python3 tools/make_icon.py`, which also rewrites the `# Icon:` line in the
+scriptlet so the Kindle library shows it as the document's cover.
 
 ```sh
 go test ./...        # host tests: settings, catalogue, schedule, photo, download, web API, menu layout

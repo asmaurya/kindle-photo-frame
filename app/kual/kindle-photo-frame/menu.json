@@ -1,0 +1,19 @@
+{
+	"items": [
+		{
+			"name": "Kindle Photo Frame",
+			"priority": 0,
+			"items": [
+				{
+					"name": "Open Kindle Photo Frame",
+					"priority": 1,
+					"action": "./bin/kindle-photo-frame.sh",
+					"params": "",
+					"status": false,
+					"exitmenu": true,
+					"internal": "status Opening Kindle Photo Frame"
+				}
+			]
+		}
+	]
+}

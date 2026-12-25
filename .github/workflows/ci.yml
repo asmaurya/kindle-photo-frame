@@ -26,4 +26,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y lua5.1
-          luac5.1 -p photo_frame.koplugin/main.lua photo_frame.koplugin/_meta.lua
+          luac5.1 -p koreader-plugins/photo_frame.koplugin/main.lua koreader-plugins/photo_frame.koplugin/_meta.lua
+          luac5.1 -p koreader-plugins/image-downloader.koplugin/main.lua koreader-plugins/image-downloader.koplugin/_meta.lua
+
+  app:
+    name: Kindle Photo Frame app (Go)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Cross-compile for the Kindle (static 32-bit ARM)
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags '-s -w' -o /tmp/kindle-photo-frame ./cmd/kindle-photo-frame

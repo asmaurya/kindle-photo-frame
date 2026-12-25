@@ -32,7 +32,7 @@ server; each launch has its own port and Quit ends only that instance.
 .venv/bin/python -m unittest discover -s tests
 ```
 
-See [preprocessing controls](preprocessing.md), [plugin internals and logging](../photo_frame.koplugin/README.md),
+See [preprocessing controls](preprocessing.md), [plugin internals and logging](../koreader-plugins/photo_frame.koplugin/README.md),
 and [Kindle bench tests](../notes/design.md). Input images and user presets stay ignored.
 
 ## Resources and writable data

@@ -10,6 +10,7 @@ test_images/
 build/
 dist/
 *.egg-info/
+app/kual/kindle-photo-frame/bin/kindle-photo-frame
 .pytest_cache/
 *.log
 .venv-*/

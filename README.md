@@ -12,6 +12,22 @@ own:
 | **Photo prep server** (`raspi`) | [`raspi/`](raspi/README.md) | A LAN web app: upload a photo, crop/resize/dither it for the Kindle's e-ink screen, then host the result for the Kindle to download. | Raspberry Pi, laptop or any LAN machine | Python 3 or Docker |
 | Shared tools | `tools/`, `packaging/`, `tests/`, `3d_frame_files/` | Desktop Photo Prep app and CLI (used by the server), plugin packager, test suites, 3D-printable frames. | Any PC | Python 3 / a 3D printer |
 
+## Releases
+
+See [Releases](https://github.com/asmaurya/kindle-photo-frame/releases) (current: **v1.0**; notes in
+[`release-notes/v1.0.md`](release-notes/v1.0.md), history in [`CHANGELOG.md`](CHANGELOG.md)). Each release
+carries:
+
+| Asset | What it is |
+| --- | --- |
+| `kindle-photo-frame-install.zip` | The standalone Kindle Photo Frame app — extract at `/mnt/us/` on the Kindle |
+| `Kindle-Photo-Frame-Plugin.zip` | The KOReader Photo frame plugin (`photo_frame.koplugin`) |
+| `Kindle-Photo-Prep-Windows-x64.zip`, `Kindle-Photo-Prep-macOS-Apple-Silicon.zip` | Optional desktop Photo Prep app for preparing photos |
+| `SHA256SUMS.txt` | Checksums of the archives |
+
+Pushing a `v*` tag builds all of these in CI (`.github/workflows/release.yml`) and publishes the
+release with the notes from `release-notes/<tag>.md`.
+
 ## How the pieces fit together
 
 ```text
@@ -109,9 +125,10 @@ What it does:
 - **Leaving:** **Exit to Kindle** restarts Amazon's UI. Holding the power button
   restarts the Kindle, which always boots normally — nothing is installed as a service.
 
-### Build and install the app
+### Install the app
 
-Needs Go 1.26 or newer.
+Download `kindle-photo-frame-install.zip` from the [v1.0 release](https://github.com/asmaurya/kindle-photo-frame/releases),
+or build it yourself (needs Go 1.26 or newer):
 
 ```bash
 cd app

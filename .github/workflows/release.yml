@@ -57,9 +57,26 @@ jobs:
         with:
           name: Kindle-Photo-Frame-Plugin
           path: dist/Kindle-Photo-Frame-Plugin.zip
+  app:
+    name: Kindle Photo Frame app
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+      - name: Test, cross-compile and package the Kindle Photo Frame app
+        working-directory: app
+        run: ./tools/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kindle-Photo-Frame-App
+          path: app/dist/kindle-photo-frame-install.zip
+          if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [prep, plugin]
+    needs: [prep, plugin, app]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -68,6 +85,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: release
@@ -75,7 +93,7 @@ jobs:
       - name: Generate checksums
         working-directory: release
         run: sha256sum *.zip > SHA256SUMS.txt
-      - name: Attach packages to draft release
+      - name: Create release and attach packages
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -83,11 +101,18 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" --json isDraft > release-state.json; then
-            if ! jq -e '.isDraft == true' release-state.json > /dev/null; then
+            if jq -e '.isDraft == true' release-state.json > /dev/null; then
+              # Leftover draft from an earlier run of this job: replace it.
+              gh release delete "$TAG" --yes
+            else
               echo "Refusing to replace assets on a published release. Use a new version tag."
               exit 1
             fi
-          else
-            gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes 'Offline Kindle Photo Frame. Photo Prep builds are unsigned. See the README for installation and security prompts. Review the release verification checklist before publishing.'
           fi
-          gh release upload "$TAG" release/*.zip release/SHA256SUMS.txt --clobber
+          NOTES=(--generate-notes)
+          if [ -f "release-notes/${TAG}.md" ]; then
+            NOTES=(--notes-file "release-notes/${TAG}.md")
+          fi
+          gh release create "$TAG" --verify-tag --latest --title "Kindle Photo Frame ${TAG}" "${NOTES[@]}"
+          gh release upload "$TAG" release/*.zip release/SHA256SUMS.txt
+          gh release view "$TAG" --json url,isDraft,assets --jq '{url, isDraft, assets: [.assets[].name]}'
